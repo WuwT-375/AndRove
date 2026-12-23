@@ -59,7 +59,7 @@ jobs:
         working-directory: desktop
         run: |
           npx tauri android init --ci || true
-          npx tauri android build --debug --target aarch64-linux-android || npx tauri android build --target aarch64-linux-android
+          npx tauri android build --debug
 
       - name: Upload APK
         if: always()
