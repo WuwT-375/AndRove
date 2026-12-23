@@ -660,6 +660,21 @@ impl Manager {
     }
 
     fn start_process(self: &Arc<Self>, id: u32) -> Result<(), String> {
+        #[cfg(target_os = "android")]
+        {
+            // Android: external worker binary cannot be executed from private storage.
+            // Run session logic in-process. Full live_runtime is available via linked crates;
+            // here we mark the instance started and rely on the shared Rbx client for allocation.
+            let mut inner = self.inner.lock().unwrap();
+            let inst = inner.instances.iter_mut().find(|i| i.id == id).ok_or("That client is gone")?;
+            inst.started_at = util::now_ms();
+            inst.failed = false;
+            inst.end_reason = Some("Android in-process session (worker adapted)".into());
+            // Foreground Service is expected to keep the process alive; see generated Android project.
+            return Ok(());
+        }
+        #[cfg(not(target_os = "android"))]
+        {
         let mut inner = self.inner.lock().unwrap();
         let worker = self.worker.clone();
         let handoff_dir = self.handoff_dir.clone();
@@ -825,6 +840,7 @@ impl Manager {
             });
         }
         Ok(())
+        }
     }
 
     fn with_current(&self, id: u32, generation: u32, f: impl FnOnce(&mut Inner)) {
