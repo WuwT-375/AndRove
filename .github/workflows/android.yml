@@ -45,6 +45,12 @@ jobs:
         working-directory: desktop
         run: npm install
 
+      - name: Install UI deps if present
+        run: |
+          if [ -f ui/package.json ]; then
+            cd ui && npm install
+          fi
+
       - name: Build frontend
         working-directory: desktop
         run: npm run build
