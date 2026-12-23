@@ -2,7 +2,7 @@ name: Build AndRove APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -27,33 +27,40 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
+      - name: Setup Android SDK and NDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125 cmdline-tools;latest'
 
-      - name: Install NDK
+      - name: Accept Android licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Set NDK env
         run: |
-          echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;26.1.10909125" || true
+          echo "NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
 
       - name: Install frontend deps
         working-directory: desktop
-        run: npm ci || npm install
+        run: npm install
 
       - name: Build frontend
         working-directory: desktop
         run: npm run build
 
-      - name: Init and build Android
+      - name: Tauri Android init and build
         working-directory: desktop
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
         run: |
-          npm run tauri android init || true
-          npm run tauri android build -- --debug || npm run tauri android build
+          npx tauri android init --ci || true
+          npx tauri android build --debug --target aarch64-linux-android || npx tauri android build --target aarch64-linux-android
 
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: AndRove-apk
-          path: desktop/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: |
+            desktop/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+            desktop/src-tauri/gen/android/**/*.apk
+          if-no-files-found: warn
