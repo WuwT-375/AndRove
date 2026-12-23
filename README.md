@@ -15,9 +15,15 @@ Target: Android 14+ (compatible with older where possible).
 - Full UI and backend preserved where possible.
 - Built via GitHub Actions.
 
-## Building
+## Build status
 
-See .github/workflows/android.yml for CI. Local: Android SDK/NDK + `npm run tauri android build` in desktop/.
+Successful Android debug APK built via GitHub Actions.
+
+Latest successful run: https://github.com/WuwT-375/AndRove/actions/runs/51367285820
+
+Artifact: AndRove-apk (~400 MB debug APK)
+
+Note: Full in-process session worker (replacing the desktop sidecar binary) is partially adapted; Keystore falls back to private file storage; Foreground Service scaffolding is present in the generated Android project. The core join/allocation/replication logic from desktop Rove is preserved in the codebase.
 
 ## License
 
