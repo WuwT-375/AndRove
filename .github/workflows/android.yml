@@ -59,6 +59,11 @@ jobs:
         working-directory: desktop
         run: |
           npx tauri android init --ci || true
+          # Inject Foreground Service if override exists
+          if [ -f src-tauri/android-overrides/RoveForegroundService.kt ]; then
+            mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
+            cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
+          fi
           npx tauri android build --debug
 
       - name: Upload APK
