@@ -1,0 +1,157 @@
+-- End-to-end local construction, drawing, editing and disposal. No remote assets.
+local assets = game:GetService("AssetService")
+local heartbeat = game:GetService("RunService").Heartbeat
+local v, p, k = Vector2.new, Vector3.new, Enum.MeshAttribute
+local checks, checksum = 0, 0
+local function check(value, desc)
+    assert(value, desc)
+    checks += 1
+end
+local function build()
+    local m = assets:CreateEditableMesh()
+    local vertices = m:BatchAdd(k.Vertex, {p(-1,-1,0),p(1,-1,0),p(1,1,0),p(-1,1,0)})
+    local uv = m:BatchAdd(k.UV, {v(0,1),v(1,1),v(1,0),v(0,0)})
+    local face = m:AddFace(table.unpack(vertices))
+    m:SetFaceUVs(face,uv)
+    check(m:GetVertexFaceUV(vertices[4],face) == uv[4], "corner UV")
+    check(m:GetNormal(m:GetVertexFaceNormal(vertices[2],face)) == p(0,0,1), "auto normal")
+    check(m:GetSize() == p(2,2,0) and m:GetCenter() == p(0,0,0), "bounds")
+    local hit, point, bary, a, b, c = m:RaycastLocal(p(.5,0,1),p(0,0,-2))
+    check(hit == face and point == p(.5,0,0), "local ray hit")
+    check(point == m:GetPosition(a)*bary.X+m:GetPosition(b)*bary.Y+m:GetPosition(c)*bary.Z, "barycentric reconstruction")
+    check(m:RaycastLocal(p(.5,0,1),p(0,0,-.25)) == nil, "finite ray")
+    check(m:FindClosestVertex(p(-1,-1,.2)) == vertices[1], "closest vertex")
+    check(#m:FindVerticesWithinSphere(p(0,0,0),2)==4, "sphere query")
+    local red = m:AddColor(Color3.new(1,0,0),.75)
+    m:SetFaceColors(face,{red,red,red,red})
+    check(#m:GetVerticesWithColor(red) == 4, "color references")
+    m:Triangulate()
+    check(#m:GetFaces()==2 and #m:GetFacesWithColor(red)==2, "triangulation")
+    check(#m:GetAdjacentFaces(face)==1, "adjacency")
+    local root = m:AddBone({Name="Root", CFrame=CFrame.identity})
+    local tip = m:AddBone({Name="Tip", ParentId=root, CFrame=CFrame.new(0,1,0)})
+    m:SetVertexBones(vertices[4],{root,tip})
+    m:SetVertexBoneWeights(vertices[4],{.25,.75})
+    check(m:GetBoneByName("Tip")==tip and m:GetBoneParent(tip)==root, "bone tree")
+    check(m:GetVertexBoneWeights(vertices[4])[2]==.75, "influences")
+    return m, vertices, red
+end
+
+local size, zero = v(8,8), v(0,0)
+local function blank()
+    return assets:CreateEditableImage({Size=size})
+end
+local function bytes(im)
+    return buffer.tostring(im:ReadPixelsBuffer(zero,size))
+end
+local function pixel(im, x, y)
+    return buffer.readu32(im:ReadPixelsBuffer(v(x,y),v(1,1)),0)
+end
+local mode = Enum.ImageCombineType.Overwrite
+local mesh, vertices, red = build()
+local source, paint, result = blank(), blank(), blank()
+source:DrawRectangle(zero,size,Color3.new(0,0,1),0,mode)
+source:DrawCircle(v(4,4),2,Color3.new(0,1,0),0,mode,Enum.AntiAliasing.Disabled)
+source:DrawLine(v(0,0),v(7,0),Color3.new(1,0,0),0,mode,Enum.AntiAliasing.Disabled)
+check(pixel(source,4,4)==0xff00ff00 and pixel(source,3,0)==0xff0000ff, "draw primitives")
+local config = {Position=p(0,0,0), Up=p(0,1,0), Direction=p(0,0,1), Size=p(2,2,2)}
+local brush = {Decal=source, ColorBlendType=mode, FadeAngle=90, BlendIntensity=1}
+paint:DrawImageProjected(mesh,config,brush)
+result:SampleImageProjected(mesh,paint,config,brush)
+check(bytes(paint)==bytes(source) and bytes(result)==bytes(source), "projection round trip")
+local ui = Instance.new("ImageLabel")
+ui.ImageContent = Content.fromObject(paint)
+local copy = ui:Clone()
+check(copy.IsLoaded and copy.ImageContent.Object==paint, "shared image")
+local saved = assets:CreateEditableImageAsync(copy.ImageContent)
+paint:WritePixelsBuffer(zero,v(1,1),buffer.fromstring("ABCD"))
+check(pixel(copy.ImageContent.Object,0,0)==0x44434241 and bytes(saved)==bytes(source), "independent pixel copy")
+local content = Content.fromObject(mesh)
+local fixed = assets:CreateEditableMeshAsync(content)
+check(fixed.FixedSize and not pcall(fixed.AddVertex,fixed,p(0,0,1)), "fixed size mesh")
+local part = assets:CreateMeshPartAsync(content)
+part.Anchored=true
+part.CFrame=CFrame.new(30,15,0)
+part.TextureContent = copy.ImageContent
+part.Parent = workspace
+check(part.MeshContent.Object==mesh and part.TextureContent.Object==paint, "live mesh and paint")
+check(part.MeshSize==p(2,2,.001) and part.MeshId=="", "mesh dimensions")
+local surface = assets:CreateSurfaceAppearanceAsync({
+    ColorMap=ui.ImageContent, RoughnessMap=Content.fromObject(saved), EmissiveMask=ui.ImageContent
+})
+surface.Parent=part
+check(surface.ColorMapContent.Object==paint and surface.RoughnessMapContent.Object==saved, "surface maps")
+check(not pcall(function() surface.ColorMapContent=Content.none end), "map bindings are fixed")
+local decal=Instance.new("Decal",part)
+decal.ColorMapContent=Content.fromObject(result)
+check(decal.ColorMapContent.Object==result, "decal map")
+heartbeat:Wait()
+local hit = workspace:Raycast(p(30.25,15,10),p(0,0,-20))
+check(hit and hit.Instance==part, "world raycast")
+for i=1,24 do
+    local height=i/8
+    mesh:BatchSetValues({vertices[3],vertices[4]}, {p(1,height,0),p(-1,height,0)})
+    mesh:SetColorAlpha(red, i/32)
+    local pos=mesh:BatchGetValues({vertices[4],vertices[3]})
+    check(pos[1].Y==height and pos[2].Y==height and mesh:GetColorAlpha(red)==i/32, "batch edit")
+    check(mesh:GetSize().Y==1+height and part.MeshSize.Y==2 and fixed:GetSize().Y==2, "live bounds and snapshots")
+    result:DrawImageTransformed(v(4,4),v(1,1),90*i,source,{SamplingMode=Enum.ResamplerMode.Pixelated,CombineType=mode})
+    check(pixel(result,4,4)==0xff00ff00, "rotation center")
+    checksum += math.floor(height*8) + #mesh:GetFacesWithColor(red)
+    if i%8==0 then heartbeat:Wait() end
+end
+check(surface.EmissiveMaskContent.Object==paint and decal.ColorMapContent.Object==result, "retained maps")
+local rebuilt = assets:CreateMeshPartAsync(content)
+part:ApplyMesh(rebuilt)
+check(part.MeshSize.Y==4 and part.MeshContent.Object==mesh, "rebuilt geometry")
+rebuilt:Destroy()
+part:Destroy()
+ui:Destroy()
+copy:Destroy()
+mesh:BatchRemove(mesh:GetFaces())
+mesh:RemoveUnused()
+check(#mesh:GetVertices()==0 and #mesh:GetColors()==0, "cleanup")
+mesh:Destroy()
+check(not pcall(mesh.GetVertices,mesh), "destroyed mesh")
+fixed:Destroy()
+result:DrawImage(zero,saved,mode)
+check(bytes(result)==bytes(source), "image blit")
+for _,image in {source,saved,result,paint} do
+    image:Destroy()
+    check(not pcall(image.ReadPixelsBuffer,image,zero,size), "destroyed image")
+end
+local markers = Instance.new("MarkerCurve")
+markers:InsertMarkerAtTime(2, "hide")
+local start = markers:InsertMarkerAtTime(0, "draw")
+check(start[1] and start[2] == 1 and markers.Length == 2, "marker insertion")
+local savedMarkers = markers:Clone()
+local replaced = markers:InsertMarkerAtTime(0, "paint")
+check(not replaced[1] and markers:GetMarkers()[1].Value == "paint", "marker replacement")
+check(savedMarkers:GetMarkerAtIndex(1).Value == "draw", "marker snapshot")
+check(not pcall(markers.InsertMarkerAtTime,markers,3,string.rep("a",65)), "marker limit")
+check(markers:RemoveMarkerAtIndex(1,3)==2 and markers.Length==0, "marker removal")
+markers:Destroy()
+savedMarkers:Destroy()
+local tint = Instance.new("ValueCurve")
+local linear = Enum.KeyInterpolationMode.Linear
+check(tint:InsertKeyValue(0, Color3.new(1,0,0), linear)[1], "color curve start")
+local key = ValueCurveKey.new(2,Color3.new(0,0,1))
+check(tint:InsertKey(key)[2] == 2 and tint.ValueType == "Color3", "typed curve end")
+key.Value = Color3.new(0,1,0)
+check(tint:GetValueAtTime(1) == Color3.new(.5,0,.5), "typed interpolation")
+check(tint:GetKeys()[2].Value == Color3.new(0,0,1) and tint:GetKeyAtIndex(2).Time == 2, "typed key copies")
+check(tint:GetKeyIndicesAtTime(1)[2] == 2 and tint:RemoveKeyAtIndex(1,2) == 2, "typed key range")
+check(tint:SetKeys({ValueCurveKey.new(1,"Run"), ValueCurveKey.new(0,"Idle")}) == 2, "state keys")
+check(tint:GetValueAtTime(.5) == "Idle" and tint:GetValueAtTime(1) == "Run", "state sampling")
+tint:Destroy()
+local pos = Instance.new("CompositeValueCurve")
+pos.CurveType = Enum.CompositeValueCurveType.Vector3
+check(pos:GetValueAtTime(1) == Vector3.zero and #pos:GetChildren() == 0, "missing components")
+local channels = pos:GetComponentCurves()
+check(#channels == 3 and channels[2].Name == "Y", "component ordering")
+channels[2]:InsertKey(FloatCurveKey.new(0,1,linear))
+channels[2]:InsertKey(FloatCurveKey.new(2,3))
+check(pos:GetValueAtTime(1) == p(0,2,0), "component sample")
+pos:Destroy()
+print('ROVE_BENCH_WORK {"checks":'..checks..',"checksum":'..checksum..'}')
+return checksum, checks

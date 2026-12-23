@@ -1,0 +1,58 @@
+[package]
+name = "rove-desktop"
+version = "0.1.0"
+description = "Rove desktop: accounts, launching and Luau execution for Rove clients"
+edition = "2021"
+publish = false
+
+[lib]
+name = "rove_desktop_lib"
+# rlib for desktop, cdylib/staticlib for mobile (Android/iOS)
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+aes-gcm = "0.10"
+rand = "0.8"
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "android-native"] }
+base64 = "0.22"
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+uuid = { version = "1", features = ["v4"] }
+tokio = { version = "1", features = ["time", "sync", "macros"] }
+futures = "0.3"
+url = "2"
+# Console log search (logbook.rs).
+regex = "1"
+memchr = "2"
+
+# The sign-in handoff gets the private ACL the session worker checks.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Threading"] }
+
+# Tests read the handoff with the worker's own check.
+[target.'cfg(windows)'.dev-dependencies]
+rove-client-core = { path = "../../client-core" }
+
+# Demo-mode window recorder (WebKit snapshots); macOS only.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSValue", "NSError"] }
+objc2-app-kit = { version = "0.3", features = ["NSImage", "NSGraphicsContext", "objc2-core-graphics"] }
+objc2-core-graphics = { version = "0.3", features = ["CGImage", "CGDataProvider"] }
+objc2-core-foundation = { version = "0.3", features = ["CFData"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

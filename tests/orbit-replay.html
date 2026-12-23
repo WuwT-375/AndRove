@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'">
+<title>Perihelion • Rove</title>
+<style>
+:root{color-scheme:dark;background:#0c0d18;color:#f5f3e9;font:15px system-ui,sans-serif;--accent:#9ef6e8;--dim:#afb4c7}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;align-items:center;justify-items:center;padding:20px 14px}
+main{width:min(100%,840px,max(480px,calc((100dvh - 202px)*4/3)));min-width:0}
+header,.row,footer,.actions{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{margin:0 1px 18px}
+.kicker,output,footer,.speed{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.kicker{font-size:11px;letter-spacing:.2em;color:var(--accent);text-transform:uppercase}
+h1{font-size:clamp(31px,5.2vw,46px);letter-spacing:-.047em;line-height:1;margin:8px 0 0;font-weight:550}
+.info{color:var(--dim);font-size:13px;text-align:right;line-height:1.55}
+#viewport{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;aspect-ratio:4/3;background:#171826;box-shadow:0 0 0 1px #313346}
+#stage{width:800px;height:600px;position:absolute;transform-origin:top left}
+#world,#sky{position:absolute;inset:0}
+#sky{pointer-events:none}
+canvas{display:block}#world canvas{width:100%;height:100%}
+.row{margin-top:18px}
+button,select{border:1px solid #3a3f53;background:#191c2b;border-radius:11px;height:40px;font:inherit;color:inherit;cursor:pointer}
+button{padding:0 13px;font-size:14px;font-weight:590}
+#toggle{background:var(--accent);color:#112521;border:0;min-width:82px}
+#restart{width:42px;padding:0;font-size:21px}
+.actions{gap:7px}
+select{padding:0 6px;font-size:14px}
+output{font-size:13px;white-space:nowrap}
+button:hover,select:hover{filter:brightness(1.18)}
+:focus-visible{outline:2px solid #ffce89;outline-offset:4px}
+input{flex:1;min-width:0;width:0;margin:0;height:32px;cursor:pointer;accent-color:var(--accent);appearance:none;background:linear-gradient(90deg,var(--accent) 0 var(--done),#373a50 var(--done) 100%) center / 100% 4px no-repeat}
+input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:var(--accent)}
+footer{color:var(--dim);font-size:11px;margin:16px 1px 0}
+@media(max-width:530px){.info{font-size:11px}.row{gap:10px;flex-wrap:wrap}input{flex-basis:100%;order:-1}footer{font-size:10px}.desktop{display:none}}
+</style>
+<main>
+<header><div><div class="kicker">Rove / Luau</div><h1>Perihelion</h1></div>
+<div class="info">Offline replay<br>90 frames · <span id="backend">Local</span></div></header>
+<div id="viewport" role="img" aria-label="Two glowing comets orbit a striped planet under a field of stars.">
+<div id="stage"><div id="world"></div><div id="sky"></div></div></div>
+<div class="row">
+<div class="actions"><button id="toggle">Replay</button><button id="restart" aria-label="Play from beginning" title="Play from beginning">↺</button></div>
+<input id="timeline" aria-label="Frame" type="range" min="0" max="89" step="1" value="89">
+<output id="readout" for="timeline">90 / 90</output>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select>
+</div>
+<footer><span>2 local images · 149 stars</span><span>30 fps <span class="desktop">· Space to play · ← → to step</span></span></footer>
+</main>

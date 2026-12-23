@@ -1,0 +1,54 @@
+# Read on a real Roblox 0.751 client (macOS, Work at a Pizza Place, place 192800),
+# 23 Dec 2026, executor at identity 8: a fresh, unparented Instance.new(<Class>)
+# read with pcall, one line per member Rove used to answer differently (plus the
+# members those answers are derived from). The client window was 1000x600.
+# Encoding: numbers %.5g; I:<ClassName>:<Name>; s:<string>; V2/V3 %.4g;
+# C3(r,g,b) 0-255; ERR; else <typeof>:<tostring>.
+AdGui.AbsolutePosition=V2(0,0)
+AdGui.AbsoluteSize=V2(800,600)
+BillboardGui.AbsolutePosition=V2(0,0)
+BillboardGui.AbsoluteSize=V2(0,0)
+Camera.DiagonalFieldOfView=88.877
+Camera.FieldOfView=70
+Camera.MaxAxisFieldOfView=70
+Camera.ViewportSize=V2(1,1)
+CustomFaceControls.Name=s:FaceControls
+GuiMain.AbsolutePosition=V2(0,0)
+GuiMain.AbsoluteSize=V2(800,600)
+Noise.Name=s:Instance
+ParticleEmitter.DetailContent=Content:Content{SourceType=Uri, Uri=rbxassetid://114817445425875}
+ParticleEmitter.WarpContent=Content:Content{SourceType=Uri, Uri=rbxassetid://136564188360271}
+ParticleEmitter2D.DetailContent=Content:Content{SourceType=Uri, Uri=rbxassetid://114817445425875}
+ParticleEmitter2D.WarpContent=Content:Content{SourceType=Uri, Uri=rbxassetid://136564188360271}
+PhysicsActivitySensor.Active=boolean:true
+Player.CameraMaxZoomDistance=400
+Player.CameraMinZoomDistance=0.5
+Player.DevEnableMouseLock=boolean:true
+Player.DisplayName=s:
+Player.LocaleId=s:
+Player.Presence=EnumItem:Enum.PlayerPresence.Connected
+Player.TeamColor=BrickColor:White
+PluginAction.Name=s:Instance
+RTAnimationTracker.Name=s:kRTAnimationTrackerName
+RelativeGui.BackgroundColor=BrickColor:Medium stone grey
+RelativeGui.BackgroundColor3=C3(163,162,165)
+RelativeGui.BorderColor=BrickColor:Black
+RelativeGui.BorderColor3=C3(27,42,53)
+ScreenGui.AbsolutePosition=V2(0,0)
+ScreenGui.AbsoluteSize=V2(800,600)
+StateMachineDefinition.Name=s:Instance
+SurfaceGui.AbsolutePosition=V2(0,0)
+SurfaceGui.AbsoluteSize=V2(800,600)
+SurfaceGui.CanvasSize=V2(800,600)
+TextBox.ContentText=s:TextBox
+TextBox.Text=s:TextBox
+TextButton.ContentText=s:Button
+TextButton.LocalizedText=s:
+TextButton.Text=s:Button
+TextLabel.ContentText=s:Label
+TextLabel.LocalizedText=s:
+TextLabel.Text=s:Label
+ViewportCamera.DiagonalFieldOfView=88.877
+ViewportCamera.FieldOfView=70
+ViewportCamera.MaxAxisFieldOfView=70
+ViewportCamera.ViewportSize=V2(1,1)

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AndRove",
+  "version": "0.1.0",
+  "identifier": "android.rove",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "windows": {
+      "staticVCRuntime": false
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Rove",
+        "width": 1360,
+        "height": 880,
+        "minWidth": 1100,
+        "minHeight": 700,
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 20,
+          "y": 25
+        },
+        "backgroundColor": "#0e0e16"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: https://*.rbxcdn.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-GhTkqTjWohnEl7v/SkUclZLETBXmhOiubwo1cO0TOcE=' blob:; worker-src 'self' blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost https://rove.wtf"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "DeveloperTool",
+    "shortDescription": "Rove client manager",
+    "copyright": "\u00a9 2026 alexkkork. MIT licensed.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/rove-session-worker"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "deb": {
+        "depends": [
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-good"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "gstreamer1-plugins-base",
+          "gstreamer1-plugins-good"
+        ]
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "resources": {
+      "../../vendor/roblox-player-scripts-751/": "data/vendor/roblox-player-scripts-751/"
+    }
+  }
+}

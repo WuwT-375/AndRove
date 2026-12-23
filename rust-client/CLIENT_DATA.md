@@ -1,0 +1,15 @@
+# Supplying client data to Rove
+
+This is a local interface on the Rust runtime owner. It does not fetch account information or open a connection. Use only data approved for the current session. See [the executable examples](tests/client_methods.rs) for record shapes and [the callback](src/rust_host/client_data.rs) for the allowlist.
+
+- Pass a top-level `client_api` object when constructing a world or replacing its complete client data in an update.
+- Use `runtime.patch_client_data(json!({"upcomingEvents": [...]}))` for a partial update. Each supplied **topic** replaces the whole previous topic. A top-level null removes it. Other topics are preserved. Media is invalidated on speech or video changes; an unrelated patch does not restart playback. Actors pick up the data on world synchronization.
+- Use `runtime.set_client_data_provider(Some(Box::new(records)))` to resolve missing records on the root VM. Implement `rust_host::client_data::Provider`. The incoming query has a topic plus zero, one or two string keys. Numeric IDs use decimal strings. For example `badges / 4 / 3` is the award time for badge 3 for user 4. Return an owned JSON value, or None when unavailable. Explicit records including false win. A missing leaf can fall through to the provider. To deny a particular lookup, return an explicit negative record and ensure the provider independently checks consent.
+- The callback runs synchronously. Read an in-memory cache only; do not do network or disk I/O. Do not log input, including text or media identifiers. Replacing or disconnecting the provider invalidates cached media for the next load. Use None to disconnect.
+- Visibility flags, gallery consent, plugin mode, virtual input and other privileged settings are not provider topics. Inventory requires prior consent. Capture review still requires the separate Runtime review queue. No purchase, upload, speech synthesis, video decoder or generative model is supplied by this interface. Without a provider the existing snapshot-only paths remain available.
+
+## Local physics
+
+The solver applies aerodynamic forces when the world has `FluidForces = Experimental`, air density is positive and the part allows fluid forces. `EvaluateAsync` can estimate loads independently. The solver and sensors use the same box-face pressure model, including angular velocity and offsets from the assembly center of mass. Water buoyancy is computed separately from terrain. Turbulence uses a deterministic local field. This is not a replica of Roblox's proprietary solver. In particular it does not simulate mesh-level air flow, occlusion or lift tables. Sensor outputs sample the current state on read or Sense, not a persisted previous-frame force buffer. Physics activity is approximated by moving unanchored parts intersecting a world-aligned box. Manual mode leaves the last output unchanged.
+
+Contracts: [Workspace](https://create.roblox.com/docs/reference/engine/classes/Workspace), [SensorBase](https://create.roblox.com/docs/reference/engine/classes/SensorBase), [FluidForceSensor](https://create.roblox.com/docs/reference/engine/classes/FluidForceSensor).

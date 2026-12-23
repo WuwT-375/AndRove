@@ -1,0 +1,16 @@
+* text=auto
+*.rs text eol=lf
+*.md text eol=lf
+*.luac -text
+*.bin -text
+*.rbxp -text
+ui/avatar-viewer.js -whitespace linguist-generated=true
+ui/world-viewer.js -whitespace linguist-generated=true
+vendor/** -whitespace linguist-vendored=true
+runtime/vendor/** -whitespace linguist-vendored=true
+rust-runtime-sys/vendor/** -whitespace linguist-vendored=true
+vendor/roblox-player-scripts-751/** -text
+rust-client/vendor/** -whitespace linguist-vendored=true
+*.bat text eol=crlf
+# A final tab denotes a zero-argument method in the generated three-column table.
+rust-client/src/rust_host/method_params.tsv whitespace=-blank-at-eol

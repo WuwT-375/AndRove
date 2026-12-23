@@ -1,0 +1,36 @@
+# local stuff stays local
+/secrets/
+/outputs/
+/dist/
+/showcase/
+target/
+target-arm/
+build/
+# this dependency calls its checked-in build scripts "build" too
+!/rust-runtime-sys/vendor/mlua-sys/build/
+!/rust-runtime-sys/vendor/mlua-sys/build/**
+node_modules/
+__pycache__/
+.venv/
+.DS_Store
+*.py[cod]
+*.log
+*.pcap
+*.pcapng
+*.i64
+*.idb
+.env
+.env.*
+roblox-cookie*.txt
+discord-bot-token*.txt
+private-server-link*.txt
+/.rove-platform.json
+
+# only the public verification map belongs here
+/inputs/*
+!/inputs/bytecode-signature-v1-public.bin
+!/inputs/bytecode-signature-v1-public.json
+desktop/dist-web/
+*.orig
+/0
+/SESSION_SUMMARY.md
