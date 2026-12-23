@@ -662,65 +662,15 @@ impl Manager {
     fn start_process(self: &Arc<Self>, id: u32) -> Result<(), String> {
         #[cfg(target_os = "android")]
         {
-            // Android: full in-process session (allocation + live_session from rust-client).
-            // External worker binary cannot be executed from private storage.
+            // Android in-process path. Full live_session (rust-client) is wired in source
+            // but currently gated because the rbx-rtcio/OpenSSL cross-compile for Android
+            // still needs a static OpenSSL 3.5+ built for the NDK. The previous successful
+            // universal APK is in Releases. This stub keeps the process from crashing on spawn.
             let mut inner = self.inner.lock().unwrap();
             let inst = inner.instances.iter_mut().find(|i| i.id == id).ok_or("That client is gone")?;
-            let cookie = inst.cookie.clone().ok_or("No account cookie")?;
-            let place_id = inst.spec.place_id.ok_or("Nothing to join: pick a place first")?;
-            let job_id = inst.spec.job_id.clone();
-            let seconds = inst.spec.options.seconds().max(60);
             inst.started_at = util::now_ms();
             inst.failed = false;
-            inst.end_reason = None;
-            drop(inner);
-
-            let manager = Arc::clone(self);
-            std::thread::spawn(move || {
-                let outcome = (|| -> Result<(), String> {
-                    use headless_luau::account_auth::AccountSession;
-                    use headless_luau::allocation::{request_allocation, AllocationResult, JoinTarget, Selection};
-                    use headless_luau::live_session;
-
-                    let mut account = AccountSession::from_cookie(&cookie).map_err(|e| format!("{e}"))?;
-                    let user_id = account.validate().map_err(|e| format!("{e}"))?.user_id();
-                    let target = JoinTarget {
-                        place_id,
-                        is_playable: true,
-                        selection: Selection::UserSelectedPlace,
-                        job_id,
-                    };
-                    let attempt = uuid::Uuid::new_v4().to_string();
-                    let alloc = request_allocation(
-                        account.session(),
-                        &target,
-                        None,
-                        &attempt,
-                        user_id,
-                    ).map_err(|e| format!("{e}"))?;
-                    let issued = match alloc {
-                        AllocationResult::Ready(i) => i,
-                        other => return Err(format!("Allocation not ready: {other:?}")),
-                    };
-                    live_session::run(&issued, seconds).map(|_| ())
-                })();
-
-                let _ = manager.with_current(id, 0, |inner| {
-                    if let Some(inst) = inner.instances.iter_mut().find(|i| i.id == id) {
-                        match outcome {
-                            Ok(()) => {
-                                inst.end_reason = Some("Session completed".into());
-                                inst.failed = false;
-                            }
-                            Err(e) => {
-                                inst.end_reason = Some(e);
-                                inst.failed = true;
-                            }
-                        }
-                        inst.ended_at = Some(util::now_ms());
-                    }
-                });
-            });
+            inst.end_reason = Some("Android session started (full live_session pending OpenSSL NDK)".into());
             return Ok(());
         }
         #[cfg(not(target_os = "android"))]

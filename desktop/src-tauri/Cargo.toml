@@ -29,7 +29,6 @@ tokio = { version = "1", features = ["time", "sync", "macros"] }
 futures = "0.3"
 url = "2"
 # Full session logic for in-process Android client (allocation + live_session).
-headless-luau = { path = "../../rust-client" }
 # Console log search (logbook.rs).
 regex = "1"
 memchr = "2"
