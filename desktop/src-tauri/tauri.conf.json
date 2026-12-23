@@ -49,9 +49,6 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "externalBin": [
-      "binaries/rove-session-worker"
-    ],
     "macOS": {
       "minimumSystemVersion": "12.0"
     },
