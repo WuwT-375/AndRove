@@ -54,6 +54,20 @@ fn main() {
         config.define("CMAKE_CXX_COMPILER", "clang++");
         config.define("CMAKE_C_COMPILER", "clang");
     }
+    // Android cross-compile: force NDK toolchain so Luau objects are aarch64-linux-android.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        if let Ok(ndk) = env::var("ANDROID_NDK_HOME").or_else(|_| env::var("NDK_HOME")) {
+            let toolchain = format!("{}/build/cmake/android.toolchain.cmake", ndk);
+            config.define("CMAKE_TOOLCHAIN_FILE", &toolchain);
+            config.define("ANDROID_ABI", "arm64-v8a");
+            config.define("ANDROID_PLATFORM", "android-21");
+            config.define("ANDROID_STL", "c++_static");
+            // Prefer the NDK clang.
+            let toolchain_bin = format!("{}/toolchains/llvm/prebuilt/linux-x86_64/bin", ndk);
+            config.define("CMAKE_C_COMPILER", &format!("{}/aarch64-linux-android21-clang", toolchain_bin));
+            config.define("CMAKE_CXX_COMPILER", &format!("{}/aarch64-linux-android21-clang++", toolchain_bin));
+        }
+    }
     let dst = config.build();
     println!(
         "cargo:rustc-link-search=native={}",
