@@ -4810,9 +4810,7 @@ pub fn run_with_options(
         // quic_mux path, or the HTTP/3 WebTransport path (default/fallback).
         // Both yield one `GameConnection` the session body is written against.
         let handshake=tokio::time::timeout(Duration::from_secs(20), async {
-            // rove-client-core is always built with the rbx-rtcio feature (see
-            // rust-client Cargo.toml), so the raw path is unconditionally
-            // available; ROVE_TRANSPORT=rbx-rtcio-raw selects it at runtime.
+            #[cfg(feature = "rbx-rtcio")]
             if rove_client_core::transport::transport_mode()
                 == rove_client_core::transport::TransportMode::RbxRtcioRaw
             {
@@ -4823,6 +4821,8 @@ pub fn run_with_options(
                 .await?;
                 return Ok::<_, TransportError>((e, GameConnection::Raw(c), s));
             }
+            #[cfg(not(feature = "rbx-rtcio"))]
+            let _ = delivery;
             let (e, c, s) = rove_client_core::transport::connect_webtransport_with_delivery(
                 &allocation,
                 Some(delivery.clone()),

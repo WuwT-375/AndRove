@@ -26,6 +26,7 @@ pub fn probe(issued: &IssuedJoinAllocation, seconds: u64) -> Result<Value, Strin
         // as of 2026-12-19, so a hardcoded WebTransport probe always fails the
         // handshake even though the real client connects fine.
         let connect = tokio::time::timeout(Duration::from_secs(20), async {
+            #[cfg(feature = "rbx-rtcio")]
             if transport::transport_mode() == transport::TransportMode::RbxRtcioRaw {
                 let (e, c, s) = transport::connect_rbx_rtcio_raw(&allocation, None).await?;
                 Ok::<_, transport::TransportError>((e, GameConnection::Raw(c), s))
@@ -33,6 +34,12 @@ pub fn probe(issued: &IssuedJoinAllocation, seconds: u64) -> Result<Value, Strin
                 let (e, c, s) =
                     transport::connect_webtransport_with_delivery(&allocation, None).await?;
                 Ok((e, GameConnection::Wt(c), s))
+            }
+            #[cfg(not(feature = "rbx-rtcio"))]
+            {
+                let (e, c, s) =
+                    transport::connect_webtransport_with_delivery(&allocation, None).await?;
+                Ok::<_, transport::TransportError>((e, GameConnection::Wt(c), s))
             }
         })
         .await;
