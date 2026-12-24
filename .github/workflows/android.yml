@@ -105,7 +105,7 @@ jobs:
             mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
             cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
           fi
-          npx tauri android build --debug
+          npx tauri android build --debug --target aarch64-linux-android || npx tauri android build --debug
 
       - name: Upload APK
         if: always()
