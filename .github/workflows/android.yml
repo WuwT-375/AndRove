@@ -105,10 +105,19 @@ jobs:
             mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
             cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
           fi
-          # Force only arm64-v8a by patching generated rust plugin config
-          find src-tauri/gen/android -name "*.gradle.kts" -o -name "*.gradle" | xargs -r sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' || true
-          # Remove other target build tasks so Gradle only builds arm64
-          find src-tauri/gen/android -name "*.gradle.kts" -o -name "*.gradle" | xargs -r sed -i '/rustBuildArmDebug\|rustBuildX86Debug\|rustBuildX86_64Debug\|rustBuildArmRelease\|rustBuildX86Release\|rustBuildX86_64Release/d' || true
+          npx tauri android init --ci || true
+          if [ -f src-tauri/android-overrides/RoveForegroundService.kt ]; then
+            mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
+            cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
+          fi
+          # Force only arm64-v8a in generated Gradle (rust plugin otherwise builds all ABIs)
+          GRADLE=$(find src-tauri/gen/android -name "build.gradle.kts" | head -1)
+          if [ -n "$GRADLE" ]; then
+            sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' "$GRADLE" || true
+            sed -i 's/"armeabi-v7a".*//g; s/"x86".*//g; s/"x86_64".*//g' "$GRADLE" || true
+            echo "Patched $GRADLE"
+            grep -n "abi\|target\|arm64" "$GRADLE" | head -10 || true
+          fi
           export CARGO_BUILD_TARGET=aarch64-linux-android
           npx tauri android build --debug
 
