@@ -35,6 +35,10 @@ fn clipboard_command() -> Result<Command, String> {
         }
         Err("clipboard needs a graphical session (wl-copy on Wayland or xclip on X11)".into())
     }
+    #[cfg(target_os = "android")]
+    {
+        Err("clipboard not available via external command on Android".into())
+    }
 }
 
 fn copy(text: &[u8]) -> Result<(), String> {
