@@ -86,9 +86,14 @@ jobs:
 
       - name: Tauri Android init and build
         working-directory: desktop
+        env:
+          OPENSSL_DIR: /opt/openssl-android
+          OPENSSL_STATIC: "1"
+          OPENSSL_LIB_DIR: /opt/openssl-android/lib64
+          OPENSSL_INCLUDE_DIR: /opt/openssl-android/include
+          PKG_CONFIG_ALLOW_CROSS: "1"
         run: |
           npx tauri android init --ci || true
-          # Inject Foreground Service if override exists
           if [ -f src-tauri/android-overrides/RoveForegroundService.kt ]; then
             mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
             cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
