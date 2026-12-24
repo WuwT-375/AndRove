@@ -48,11 +48,14 @@ jobs:
         run: |
           set -e
           NDK="$ANDROID_HOME/ndk/26.1.10909125"
+          export ANDROID_NDK_ROOT="$NDK"
+          export ANDROID_NDK_HOME="$NDK"
           TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
           export PATH="$TOOLCHAIN/bin:$PATH"
-          export CC=aarch64-linux-android21-clang
-          export AR=llvm-ar
-          export RANLIB=llvm-ranlib
+          export CC="$TOOLCHAIN/bin/aarch64-linux-android21-clang"
+          export CXX="$TOOLCHAIN/bin/aarch64-linux-android21-clang++"
+          export AR="$TOOLCHAIN/bin/llvm-ar"
+          export RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
           OPENSSL_VER=3.3.2
           curl -sL "https://www.openssl.org/source/openssl-${OPENSSL_VER}.tar.gz" -o /tmp/openssl.tar.gz
           tar -xzf /tmp/openssl.tar.gz -C /tmp
@@ -62,9 +65,10 @@ jobs:
           sudo make install_sw
           echo "OPENSSL_DIR=/opt/openssl-android" >> $GITHUB_ENV
           echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
-          echo "OPENSSL_LIB_DIR=/opt/openssl-android/lib" >> $GITHUB_ENV
+          echo "OPENSSL_LIB_DIR=/opt/openssl-android/lib64" >> $GITHUB_ENV
           echo "OPENSSL_INCLUDE_DIR=/opt/openssl-android/include" >> $GITHUB_ENV
           echo "PKG_CONFIG_ALLOW_CROSS=1" >> $GITHUB_ENV
+          ls -l /opt/openssl-android/lib* || true
 
       - name: Install frontend deps
         working-directory: desktop
