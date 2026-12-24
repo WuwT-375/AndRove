@@ -74,6 +74,7 @@ fn main() {
     match env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("macos") => println!("cargo:rustc-link-lib=c++"),
         Ok("linux") => println!("cargo:rustc-link-lib=stdc++"),
+        Ok("android") => println!("cargo:rustc-link-lib=c++_static"),
         Ok("windows") => {}
         other => panic!("unsupported target OS: {other:?}"),
     }
