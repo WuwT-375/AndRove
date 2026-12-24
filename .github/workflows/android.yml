@@ -65,7 +65,7 @@ jobs:
           sudo make install_sw
           echo "OPENSSL_DIR=/opt/openssl-android" >> $GITHUB_ENV
           echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
-          echo "OPENSSL_LIB_DIR=/opt/openssl-android/lib64" >> $GITHUB_ENV
+          echo "OPENSSL_LIB_DIR=/opt/openssl-android/lib" >> $GITHUB_ENV
           echo "OPENSSL_INCLUDE_DIR=/opt/openssl-android/include" >> $GITHUB_ENV
           echo "PKG_CONFIG_ALLOW_CROSS=1" >> $GITHUB_ENV
           ls -l /opt/openssl-android/lib* || true
@@ -89,7 +89,7 @@ jobs:
         env:
           OPENSSL_DIR: /opt/openssl-android
           OPENSSL_STATIC: "1"
-          OPENSSL_LIB_DIR: /opt/openssl-android/lib64
+          OPENSSL_LIB_DIR: /opt/openssl-android/lib
           OPENSSL_INCLUDE_DIR: /opt/openssl-android/include
           PKG_CONFIG_ALLOW_CROSS: "1"
         run: |
