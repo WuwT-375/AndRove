@@ -1,7 +1,6 @@
 # AndRove — Manual Android APK Build Paths
 
 All paths and commands required to produce a debug APK by hand.
-No project-functional description is included here.
 
 ## Repository root
 
@@ -122,7 +121,5 @@ The generated Gradle files live under `desktop/src-tauri/gen/android/` after `ta
 2. Ensure NDK clang is on `PATH` before any cmake/OpenSSL step.
 3. If the rust plugin builds multiple ABIs, each ABI needs its own OpenSSL static libs or the feature that pulls OpenSSL must be disabled for that target.
 4. Debug APK is produced by `--debug`; release requires a signing keystore and `--release`.
-5. Package identifier is `android.rove` (from `tauri.conf.json`).
-6. Product name is `AndRove`.
 
-All paths above are relative to the repository root unless absolute.
+All paths above are relative to the repository root unless absolute
