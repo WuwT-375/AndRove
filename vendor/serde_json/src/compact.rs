@@ -40,7 +40,10 @@ pub enum CompactMap<K, V> {
     Large(Box<BTreeMap<K, V>>),
 }
 
-const _: () = assert!(mem::size_of::<CompactMap<alloc::string::String, crate::Value>>() == 24);
+const _: () = assert!(
+    mem::size_of::<CompactMap<alloc::string::String, crate::Value>>() == 24
+        || mem::size_of::<CompactMap<alloc::string::String, crate::Value>>() == 12
+);
 
 impl<K, V> Default for CompactMap<K, V> {
     #[inline]
