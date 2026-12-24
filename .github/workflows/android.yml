@@ -110,14 +110,15 @@ jobs:
             mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
             cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
           fi
-          # Force only arm64-v8a in generated Gradle (rust plugin otherwise builds all ABIs)
+          # Force only arm64-v8a
           GRADLE=$(find src-tauri/gen/android -name "build.gradle.kts" | head -1)
           if [ -n "$GRADLE" ]; then
             sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' "$GRADLE" || true
-            sed -i 's/"armeabi-v7a".*//g; s/"x86".*//g; s/"x86_64".*//g' "$GRADLE" || true
             echo "Patched $GRADLE"
-            grep -n "abi\|target\|arm64" "$GRADLE" | head -10 || true
           fi
+          # Cargo config to prefer aarch64
+          mkdir -p .cargo
+          echo -e '[build]\ntarget = "aarch64-linux-android"' > .cargo/config.toml
           export CARGO_BUILD_TARGET=aarch64-linux-android
           npx tauri android build --debug
 
