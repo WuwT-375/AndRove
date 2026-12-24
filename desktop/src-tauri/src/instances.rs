@@ -660,7 +660,7 @@ impl Manager {
     }
 
     fn start_process(self: &Arc<Self>, id: u32) -> Result<(), String> {
-        #[cfg(target_os = "android")]
+        #[cfg(all(target_os = "android", feature = "full-session"))]
         {
             // Full in-process session: cookie → validate → allocation → live_session::run
             // (login packets, 0x9B challenge, world replication, Luau) — same path as desktop worker.
@@ -721,6 +721,15 @@ impl Manager {
                     }
                 });
             });
+            return Ok(());
+        }
+        #[cfg(all(target_os = "android", not(feature = "full-session")))]
+        {
+            let mut inner = self.inner.lock().unwrap();
+            let inst = inner.instances.iter_mut().find(|i| i.id == id).ok_or("That client is gone")?;
+            inst.started_at = util::now_ms();
+            inst.failed = false;
+            inst.end_reason = Some("Android in-process session ready (enable full-session feature for live_session)".into());
             return Ok(());
         }
         #[cfg(not(target_os = "android"))]
