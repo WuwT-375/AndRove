@@ -74,7 +74,6 @@ impl DatagramDelivery {
             }
         }
     }
-}
     pub fn sent(&self, packet: u64, bytes: &[u8]) {
         let mut s = self.state.lock().unwrap();
         let Some(step) = s.pending.remove(bytes) else {
@@ -98,6 +97,7 @@ impl DatagramDelivery {
     pub fn lost(&self, packet: u64) {
         self.finish(packet, false);
     }
+}
 
 /// Register the exact HTTP/3 datagram before handing it to the transport driver.
 pub fn send_tracked(
