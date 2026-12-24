@@ -44,7 +44,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
 
-      - name: Cross-build OpenSSL for Android (aarch64)
+      - name: Cross-build OpenSSL for Android (all ABIs)
         run: |
           set -e
           NDK="$ANDROID_HOME/ndk/26.1.10909125"
@@ -52,24 +52,34 @@ jobs:
           export ANDROID_NDK_HOME="$NDK"
           TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
           export PATH="$TOOLCHAIN/bin:$PATH"
-          export CC="$TOOLCHAIN/bin/aarch64-linux-android21-clang"
-          export CXX="$TOOLCHAIN/bin/aarch64-linux-android21-clang++"
-          export AR="$TOOLCHAIN/bin/llvm-ar"
-          export RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
           OPENSSL_VER=3.5.0
           curl -sL "https://www.openssl.org/source/openssl-${OPENSSL_VER}.tar.gz" -o /tmp/openssl.tar.gz
-          tar -xzf /tmp/openssl.tar.gz -C /tmp
-          cd /tmp/openssl-${OPENSSL_VER}
-          ./Configure android-arm64 -D__ANDROID_API__=21 --prefix=/opt/openssl-android no-shared no-tests
-          make -j$(nproc)
-          sudo make install_sw
-          echo "OPENSSL_DIR=/opt/openssl-android" >> $GITHUB_ENV
+          for abi in android-arm64 android-arm android-x86 android-x86_64; do
+            echo "Building OpenSSL for $abi"
+            rm -rf /tmp/openssl-${OPENSSL_VER}
+            tar -xzf /tmp/openssl.tar.gz -C /tmp
+            cd /tmp/openssl-${OPENSSL_VER}
+            case $abi in
+              android-arm64) CC="$TOOLCHAIN/bin/aarch64-linux-android21-clang"; CXX="$TOOLCHAIN/bin/aarch64-linux-android21-clang++"; PREFIX=/opt/openssl-android-arm64 ;;
+              android-arm)   CC="$TOOLCHAIN/bin/armv7a-linux-androideabi21-clang"; CXX="$TOOLCHAIN/bin/armv7a-linux-androideabi21-clang++"; PREFIX=/opt/openssl-android-arm ;;
+              android-x86)   CC="$TOOLCHAIN/bin/i686-linux-android21-clang"; CXX="$TOOLCHAIN/bin/i686-linux-android21-clang++"; PREFIX=/opt/openssl-android-x86 ;;
+              android-x86_64) CC="$TOOLCHAIN/bin/x86_64-linux-android21-clang"; CXX="$TOOLCHAIN/bin/x86_64-linux-android21-clang++"; PREFIX=/opt/openssl-android-x86_64 ;;
+            esac
+            export CC CXX
+            export AR="$TOOLCHAIN/bin/llvm-ar"
+            export RANLIB="$TOOLCHAIN/bin/llvm-ranlib"
+            ./Configure $abi -D__ANDROID_API__=21 --prefix=$PREFIX no-shared no-tests
+            make -j$(nproc)
+            sudo make install_sw
+          done
+          # Default to aarch64 for the main env
+          echo "OPENSSL_DIR=/opt/openssl-android-arm64" >> $GITHUB_ENV
           echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
-          echo "OPENSSL_LIB_DIR=/opt/openssl-android/lib" >> $GITHUB_ENV
-          echo "OPENSSL_INCLUDE_DIR=/opt/openssl-android/include" >> $GITHUB_ENV
-          echo "RBX_OPENSSL_DIR=/opt/openssl-android" >> $GITHUB_ENV
+          echo "OPENSSL_LIB_DIR=/opt/openssl-android-arm64/lib" >> $GITHUB_ENV
+          echo "OPENSSL_INCLUDE_DIR=/opt/openssl-android-arm64/include" >> $GITHUB_ENV
+          echo "RBX_OPENSSL_DIR=/opt/openssl-android-arm64" >> $GITHUB_ENV
           echo "PKG_CONFIG_ALLOW_CROSS=1" >> $GITHUB_ENV
-          ls -l /opt/openssl-android/lib* || true
+          ls -l /opt/openssl-android-arm64/lib* || true
 
       - name: Install frontend deps
         working-directory: desktop
@@ -88,11 +98,11 @@ jobs:
       - name: Tauri Android init and build
         working-directory: desktop
         env:
-          OPENSSL_DIR: /opt/openssl-android
+          OPENSSL_DIR: /opt/openssl-android-arm64
           OPENSSL_STATIC: "1"
-          OPENSSL_LIB_DIR: /opt/openssl-android/lib
-          OPENSSL_INCLUDE_DIR: /opt/openssl-android/include
-          RBX_OPENSSL_DIR: /opt/openssl-android
+          OPENSSL_LIB_DIR: /opt/openssl-android-arm64/lib
+          OPENSSL_INCLUDE_DIR: /opt/openssl-android-arm64/include
+          RBX_OPENSSL_DIR: /opt/openssl-android-arm64
           PKG_CONFIG_ALLOW_CROSS: "1"
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
           CMAKE: /usr/bin/cmake
@@ -105,24 +115,16 @@ jobs:
             mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
             cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
           fi
-          npx tauri android init --ci || true
-          if [ -f src-tauri/android-overrides/RoveForegroundService.kt ]; then
-            mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
-            cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
-          fi
           # Force only arm64-v8a
           GRADLE=$(find src-tauri/gen/android -name "build.gradle.kts" | head -1)
           if [ -n "$GRADLE" ]; then
             sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' "$GRADLE" || true
-            # Replace any multi-ABI list with only arm64
             sed -i 's/listOf("arm64-v8a".*)/listOf("arm64-v8a")/' "$GRADLE" || true
             echo "Patched $GRADLE"
           fi
-          # Cargo config
           mkdir -p .cargo
           echo -e '[build]\ntarget = "aarch64-linux-android"' > .cargo/config.toml
           export CARGO_BUILD_TARGET=aarch64-linux-android
-          # Prevent building other ABIs by removing their target dirs if created
           npx tauri android build --debug || (rm -rf src-tauri/target/armv7* src-tauri/target/i686* src-tauri/target/x86_64* && npx tauri android build --debug)
 
       - name: Upload APK
