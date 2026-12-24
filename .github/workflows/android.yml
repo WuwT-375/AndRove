@@ -44,6 +44,15 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
 
+      - name: Provide OpenSSL for Android target
+        run: |
+          # Minimal cross setup so openssl-sys can find headers/libs for aarch64
+          sudo apt-get install -y libssl-dev pkg-config || true
+          echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
+          echo "OPENSSL_NO_VENDOR=0" >> $GITHUB_ENV
+          # Point at host for now; if it still fails the next iteration will cross-build
+          echo "PKG_CONFIG_ALLOW_CROSS=1" >> $GITHUB_ENV
+
       - name: Install frontend deps
         working-directory: desktop
         run: npm install
