@@ -44,13 +44,26 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
 
-      - name: Provide OpenSSL for Android target
+      - name: Cross-build OpenSSL for Android (aarch64)
         run: |
-          # Minimal cross setup so openssl-sys can find headers/libs for aarch64
-          sudo apt-get install -y libssl-dev pkg-config || true
+          set -e
+          NDK="$ANDROID_HOME/ndk/26.1.10909125"
+          TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
+          export PATH="$TOOLCHAIN/bin:$PATH"
+          export CC=aarch64-linux-android21-clang
+          export AR=llvm-ar
+          export RANLIB=llvm-ranlib
+          OPENSSL_VER=3.3.2
+          curl -sL "https://www.openssl.org/source/openssl-${OPENSSL_VER}.tar.gz" -o /tmp/openssl.tar.gz
+          tar -xzf /tmp/openssl.tar.gz -C /tmp
+          cd /tmp/openssl-${OPENSSL_VER}
+          ./Configure android-arm64 -D__ANDROID_API__=21 --prefix=/opt/openssl-android no-shared no-tests
+          make -j$(nproc)
+          sudo make install_sw
+          echo "OPENSSL_DIR=/opt/openssl-android" >> $GITHUB_ENV
           echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
-          echo "OPENSSL_NO_VENDOR=0" >> $GITHUB_ENV
-          # Point at host for now; if it still fails the next iteration will cross-build
+          echo "OPENSSL_LIB_DIR=/opt/openssl-android/lib" >> $GITHUB_ENV
+          echo "OPENSSL_INCLUDE_DIR=/opt/openssl-android/include" >> $GITHUB_ENV
           echo "PKG_CONFIG_ALLOW_CROSS=1" >> $GITHUB_ENV
 
       - name: Install frontend deps
