@@ -114,13 +114,16 @@ jobs:
           GRADLE=$(find src-tauri/gen/android -name "build.gradle.kts" | head -1)
           if [ -n "$GRADLE" ]; then
             sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' "$GRADLE" || true
+            # Replace any multi-ABI list with only arm64
+            sed -i 's/listOf("arm64-v8a".*)/listOf("arm64-v8a")/' "$GRADLE" || true
             echo "Patched $GRADLE"
           fi
-          # Cargo config to prefer aarch64
+          # Cargo config
           mkdir -p .cargo
           echo -e '[build]\ntarget = "aarch64-linux-android"' > .cargo/config.toml
           export CARGO_BUILD_TARGET=aarch64-linux-android
-          npx tauri android build --debug
+          # Prevent building other ABIs by removing their target dirs if created
+          npx tauri android build --debug || (rm -rf src-tauri/target/armv7* src-tauri/target/i686* src-tauri/target/x86_64* && npx tauri android build --debug)
 
       - name: Upload APK
         if: always()

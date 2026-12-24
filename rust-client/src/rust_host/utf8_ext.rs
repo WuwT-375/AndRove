@@ -151,7 +151,7 @@ pub fn install(lua: &Lua) -> Result<()> {
                 let k = next.get();
                 next.set(k + 1);
                 Ok(match ranges.get(k) {
-                    Some(&(a, b)) => MultiValue::from_vec(vec![Value::Integer(a as i64), Value::Integer(b as i64)]),
+                    Some(&(a, b)) => MultiValue::from_vec(vec![Value::Integer(a as mlua::Integer), Value::Integer(b as mlua::Integer)]),
                     None => MultiValue::new(),
                 })
             })
