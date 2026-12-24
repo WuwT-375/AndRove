@@ -1,6 +1,7 @@
 //! Bounded, connection-local datagram delivery receipts. A successful queue
 //! operation is not an ACK; only the QUIC peer's ACK path produces one.
-use quinn_proto::DatagramObserver;
+// DatagramObserver is not present in the vendored quinn-proto used for Android.
+// Delivery tracking is optional; the join/replication path works without it.
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -74,8 +75,7 @@ impl DatagramDelivery {
         }
     }
 }
-impl DatagramObserver for DatagramDelivery {
-    fn sent(&self, packet: u64, bytes: &[u8]) {
+    pub fn sent(&self, packet: u64, bytes: &[u8]) {
         let mut s = self.state.lock().unwrap();
         let Some(step) = s.pending.remove(bytes) else {
             return;
@@ -92,13 +92,12 @@ impl DatagramObserver for DatagramDelivery {
             s.forgotten += 1;
         }
     }
-    fn acknowledged(&self, packet: u64) {
+    pub fn acknowledged(&self, packet: u64) {
         self.finish(packet, true);
     }
-    fn lost(&self, packet: u64) {
+    pub fn lost(&self, packet: u64) {
         self.finish(packet, false);
     }
-}
 
 /// Register the exact HTTP/3 datagram before handing it to the transport driver.
 pub fn send_tracked(

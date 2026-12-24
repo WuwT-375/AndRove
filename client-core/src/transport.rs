@@ -730,7 +730,8 @@ async fn build_quinn_endpoint(
     let quic_crypto = quinn::crypto::rustls::QuicClientConfig::try_from(tls)
         .map_err(|_| TransportError::InvalidCertificatePins)?;
     let mut transport = quinn::TransportConfig::default();
-    transport.datagram_observer(delivery.map(|d| d as std::sync::Arc<dyn quinn_proto::DatagramObserver>));
+    // datagram_observer disabled: vendored quinn-proto lacks DatagramObserver on Android target.
+    // transport.datagram_observer(delivery.map(|d| d as std::sync::Arc<dyn quinn_proto::DatagramObserver>));
     transport
         // These MUST match the transport parameters the handshake advertises on
         // the wire (rbx_transport::tls::build_rbx_transport_params): quinn
