@@ -109,15 +109,30 @@ fn main() {
 // RBX_OPENSSL_DIR to a directory holding `lib/libssl.a` + `lib/libcrypto.a`
 // (and `include/`), built from OpenSSL 3.5+ with `Configure ... no-shared`.
 fn openssl_dir() -> PathBuf {
-    match env::var("RBX_OPENSSL_DIR") {
-        Ok(dir) => PathBuf::from(dir),
-        Err(_) => panic!(
+    let target = env::var("TARGET").unwrap_or_default();
+    let base = env::var("RBX_OPENSSL_DIR").ok().map(PathBuf::from);
+    // Prefer per-ABI directories when building multi-ABI Android.
+    let abi_dir = match target.as_str() {
+        "aarch64-linux-android" => Some("/opt/openssl-android-arm64"),
+        "armv7-linux-androideabi" => Some("/opt/openssl-android-arm"),
+        "i686-linux-android" => Some("/opt/openssl-android-x86"),
+        "x86_64-linux-android" => Some("/opt/openssl-android-x86_64"),
+        _ => None,
+    };
+    if let Some(d) = abi_dir {
+        let p = PathBuf::from(d);
+        if p.join("lib").exists() || p.join("lib64").exists() {
+            return p;
+        }
+    }
+    base.unwrap_or_else(|| {
+        panic!(
             "rbx-transport: the `rbx-rtcio` feature needs OpenSSL 3.5+ static libs. \
              Set RBX_OPENSSL_DIR to an install root containing lib/libssl.a + \
              lib/libcrypto.a and include/, or build with --no-default-features to \
              skip the TLS shim and get only the `channels` framing."
-        ),
-    }
+        )
+    })
 }
 
 // Base names (without the lib prefix / extension) passed to `static=`.
