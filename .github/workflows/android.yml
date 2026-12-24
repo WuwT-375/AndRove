@@ -105,10 +105,10 @@ jobs:
             mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
             cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
           fi
-          # Limit to arm64-v8a to avoid ABI-specific const-eval and object incompatibilities
-          if [ -f src-tauri/gen/android/app/build.gradle.kts ]; then
-            sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' src-tauri/gen/android/app/build.gradle.kts || true
-          fi
+          # Force only arm64-v8a (other ABIs produce incompatible object files)
+          find src-tauri/gen/android -name "*.gradle.kts" -o -name "*.gradle" | xargs -r sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' || true
+          find src-tauri/gen/android -name "*.gradle.kts" -o -name "*.gradle" | xargs -r sed -i '/x86_64\|armeabi-v7a\|x86\b/d' || true
+          export CARGO_BUILD_TARGET=aarch64-linux-android
           npx tauri android build --debug
 
       - name: Upload APK
