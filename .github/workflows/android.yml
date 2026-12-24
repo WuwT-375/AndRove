@@ -19,7 +19,7 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -105,10 +105,12 @@ jobs:
             mkdir -p src-tauri/gen/android/app/src/main/java/android/rove
             cp src-tauri/android-overrides/RoveForegroundService.kt src-tauri/gen/android/app/src/main/java/android/rove/ || true
           fi
-          # Force only arm64-v8a (other ABIs produce incompatible object files)
+          # Force only arm64-v8a
           find src-tauri/gen/android -name "*.gradle.kts" -o -name "*.gradle" | xargs -r sed -i 's/abiFilters.*/abiFilters += listOf("arm64-v8a")/' || true
           find src-tauri/gen/android -name "*.gradle.kts" -o -name "*.gradle" | xargs -r sed -i '/x86_64\|armeabi-v7a\|x86\b/d' || true
           export CARGO_BUILD_TARGET=aarch64-linux-android
+          # Prevent Tauri from building other ABIs
+          export TAURI_ANDROID_TARGETS=aarch64-linux-android
           npx tauri android build --debug
 
       - name: Upload APK
