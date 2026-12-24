@@ -29,7 +29,8 @@ tokio = { version = "1", features = ["time", "sync", "macros"] }
 futures = "0.3"
 url = "2"
 # Full in-process session for Android (allocation + live_session).
-headless-luau = { path = "../../rust-client", optional = true }
+# Full in-process session for Android (allocation + live_session).
+headless-luau = { path = "../../rust-client" }
 # Full session logic for in-process Android client (allocation + live_session).
 # Console log search (logbook.rs).
 regex = "1"
@@ -60,5 +61,8 @@ opt-level = "s"
 panic = "abort"
 strip = true
 
-[features]
-full-session = ["dep:headless-luau"]
+[patch.crates-io]
+serde_json = { path = "../../vendor/serde_json" }
+quinn-proto = { path = "../../vendor/quinn-proto" }
+mlua-sys = { path = "../../rust-runtime-sys/vendor/mlua-sys" }
+mlua = { path = "../../rust-runtime-sys/vendor/mlua" }
