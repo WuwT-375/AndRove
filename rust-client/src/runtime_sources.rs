@@ -93,10 +93,16 @@ pub fn data_root() -> &'static Path {
                 return root;
             }
         }
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("workspace root parent of rust-client")
-            .to_path_buf()
+        // Last resort: build-time path (desktop). On Android this won't exist;
+        // the caller must have set ROVE_DATA_ROOT after extracting assets.
+        if cfg!(target_os = "android") {
+            PathBuf::from("/data/data/android.rove/files/rove-data")
+        } else {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .expect("workspace root parent of rust-client")
+                .to_path_buf()
+        }
     })
 }
 

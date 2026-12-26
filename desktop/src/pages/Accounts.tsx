@@ -209,6 +209,11 @@ function LocalAccounts() {
 }
 
 export function AddAccounts({ open, onClose, groups }: { open: boolean; onClose: () => void; groups: string[] }) {
+  const [routeHost, setRouteHost] = useState("");
+  const [routePort, setRoutePort] = useState("");
+  const [routeUser, setRouteUser] = useState("");
+  const [routePass, setRoutePass] = useState("");
+  const [routeKind, setRouteKind] = useState("http");
   const setAccounts = useStore((s) => s.setAccounts);
   const refreshInfo = useStore((s) => s.refreshAccountInfo);
   const [text, setText] = useState("");
@@ -241,7 +246,15 @@ export function AddAccounts({ open, onClose, groups }: { open: boolean; onClose:
     setBusy(true);
     tourEmit({ type: "account-checking" });
     try {
-      const res = await call<typeof results>("accounts_add", { cookies, group: group.trim() || null });
+      const res = await call<typeof results>("accounts_add", {
+        cookies,
+        group: group.trim() || null,
+        route_host: routeHost.trim() || null,
+        route_port: routePort ? parseInt(routePort, 10) : null,
+        route_user: routeUser.trim() || null,
+        route_pass: routePass || null,
+        route_kind: routeKind || null,
+      });
       setResults(res);
       tourEmit({ type: "account-results", results: (res ?? []).map((r) => ({ ok: r.ok, name: r.display_name || r.name, error: r.error })) });
       setAccounts(await call<Account[]>("accounts_list"));
@@ -261,6 +274,19 @@ export function AddAccounts({ open, onClose, groups }: { open: boolean; onClose:
         <button className="btn" style={{ marginRight: "auto" }} disabled={busy} onClick={() => fileInput.current?.click()}>
           <Icon name="upload" size={15} /> from file
         </button>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 80px", gap: 8, marginTop: 8 }}>
+          <input className="input" placeholder="host" value={routeHost} onChange={(e) => setRouteHost(e.target.value)} />
+          <input className="input" placeholder="port" value={routePort} onChange={(e) => setRoutePort(e.target.value)} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, marginTop: 8 }}>
+          <input className="input" placeholder="user" value={routeUser} onChange={(e) => setRouteUser(e.target.value)} />
+          <input className="input" type="password" placeholder="pass" value={routePass} onChange={(e) => setRoutePass(e.target.value)} />
+          <select className="input" value={routeKind} onChange={(e) => setRouteKind(e.target.value)}>
+            <option value="http">http</option>
+            <option value="https">https</option>
+            <option value="socks5">socks5</option>
+          </select>
+        </div>
         <input ref={fileInput} type="file" accept=".txt,.csv,text/plain" hidden onChange={(e) => void loadFile(e.target.files?.[0])} />
         <button className="btn ghost" data-tour="add-done" onClick={onClose}>{results ? "done" : "cancel"}</button>
         <button className="btn primary" disabled={!cookies.length || busy} onClick={submit}>

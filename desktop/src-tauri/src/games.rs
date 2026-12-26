@@ -134,6 +134,27 @@ fn direct_client() -> reqwest::Client {
         .expect("HTTP client")
 }
 
+/// Build a client that routes through the given endpoint when present.
+pub fn client_with_route(host: Option<&str>, port: Option<u16>, user: Option<&str>, pass: Option<&str>, kind: Option<&str>) -> reqwest::Client {
+    let mut b = reqwest::Client::builder()
+        .user_agent("Rove-Desktop/0.1")
+        .timeout(Duration::from_secs(15))
+        .connect_timeout(Duration::from_secs(8));
+    if let (Some(h), Some(p)) = (host.filter(|s| !s.is_empty()), port) {
+        let scheme = kind.unwrap_or("http");
+        let auth = match (user.filter(|s| !s.is_empty()), pass) {
+            (Some(u), Some(pw)) => format!("{}:{}@", u, pw),
+            (Some(u), None) => format!("{}@", u),
+            _ => String::new(),
+        };
+        let url = format!("{}://{}{}:{}", scheme, auth, h, p);
+        if let Ok(proxy) = reqwest::Proxy::all(&url) {
+            b = b.proxy(proxy);
+        }
+    }
+    b.build().expect("HTTP client")
+}
+
 fn is_id(s: &str) -> bool {
     !s.is_empty() && s.len() <= 20 && s.bytes().all(|b| b.is_ascii_digit())
 }

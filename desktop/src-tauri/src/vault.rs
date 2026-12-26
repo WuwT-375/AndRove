@@ -45,6 +45,17 @@ pub struct Account {
     #[serde(default)]
     pub robux: Option<i64>,
     pub cookie: String,
+    /// Optional per-account network route (host, port, credentials, kind).
+    #[serde(default)]
+    pub route_host: Option<String>,
+    #[serde(default)]
+    pub route_port: Option<u16>,
+    #[serde(default)]
+    pub route_user: Option<String>,
+    #[serde(default)]
+    pub route_pass: Option<String>,
+    #[serde(default)]
+    pub route_kind: Option<String>,
 }
 
 /// What the interface sees: everything except the cookie.
@@ -64,6 +75,11 @@ pub struct AccountView {
     pub checked_at: u64,
     pub status: String,
     pub robux: Option<i64>,
+    pub route_host: Option<String>,
+    pub route_port: Option<u16>,
+    pub route_user: Option<String>,
+    pub route_pass: Option<String>,
+    pub route_kind: Option<String>,
 }
 
 impl From<&Account> for AccountView {
@@ -83,6 +99,11 @@ impl From<&Account> for AccountView {
             checked_at: a.checked_at,
             status: a.status.clone(),
             robux: a.robux,
+            route_host: a.route_host.clone(),
+            route_port: a.route_port,
+            route_user: a.route_user.clone(),
+            route_pass: a.route_pass.clone(),
+            route_kind: a.route_kind.clone(),
         }
     }
 }

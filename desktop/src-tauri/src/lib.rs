@@ -247,7 +247,16 @@ fn accounts_list(state: State<'_, AppState>) -> Res<Vec<AccountView>> {
 }
 
 #[tauri::command]
-async fn accounts_add(state: State<'_, AppState>, cookies: Vec<String>, group: Option<String>) -> Res<Vec<Value>> {
+async fn accounts_add(
+    state: State<'_, AppState>,
+    cookies: Vec<String>,
+    group: Option<String>,
+    route_host: Option<String>,
+    route_port: Option<u16>,
+    route_user: Option<String>,
+    route_pass: Option<String>,
+    route_kind: Option<String>,
+) -> Res<Vec<Value>> {
     let mut results = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for (index, raw) in cookies.iter().enumerate().take(200) {
@@ -285,6 +294,11 @@ async fn accounts_add(state: State<'_, AppState>, cookies: Vec<String>, group: O
                             status: "valid".into(),
                             robux,
                             cookie: cookie.clone(),
+                            route_host: route_host.clone().filter(|s| !s.is_empty()),
+                            route_port,
+                            route_user: route_user.clone().filter(|s| !s.is_empty()),
+                            route_pass: route_pass.clone().filter(|s| !s.is_empty()),
+                            route_kind: route_kind.clone().filter(|s| !s.is_empty()),
                             ..Default::default()
                         });
                         false
@@ -310,6 +324,11 @@ struct AccountPatch {
     group: Option<String>,
     color: Option<String>,
     favorite: Option<bool>,
+    route_host: Option<String>,
+    route_port: Option<u16>,
+    route_user: Option<String>,
+    route_pass: Option<String>,
+    route_kind: Option<String>,
 }
 
 #[tauri::command]
@@ -331,6 +350,21 @@ fn accounts_update(state: State<'_, AppState>, ids: Vec<String>, patch: AccountP
             }
             if let Some(favorite) = patch.favorite {
                 account.favorite = favorite;
+            }
+            if let Some(h) = &patch.route_host {
+                account.route_host = if h.is_empty() { None } else { Some(h.clone()) };
+            }
+            if let Some(port) = patch.route_port {
+                account.route_port = Some(port);
+            }
+            if let Some(u) = &patch.route_user {
+                account.route_user = if u.is_empty() { None } else { Some(u.clone()) };
+            }
+            if let Some(pw) = &patch.route_pass {
+                account.route_pass = if pw.is_empty() { None } else { Some(pw.clone()) };
+            }
+            if let Some(k) = &patch.route_kind {
+                account.route_kind = if k.is_empty() { None } else { Some(k.clone()) };
             }
         }
         vault.save()?;
@@ -571,7 +605,7 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
             return Err("A server ID looks like 8-4-4-4-12 hexadecimal digits".into());
         }
     }
-    let mut specs: Vec<(LaunchSpec, Option<String>)> = Vec::new();
+    let mut specs: Vec<(LaunchSpec, Option<String>, Option<String>)> = Vec::new();
     if request.sandbox > 0 {
         for n in 0..request.sandbox.min(16) {
             specs.push((
@@ -585,6 +619,7 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
                     game_name: Some("Local sandbox".into()),
                     options: request.options.clone(),
                 },
+                None,
                 None,
             ));
         }
@@ -601,6 +636,18 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
                 if account.status == "expired" {
                     return Err(format!("{}'s sign-in has expired; add it again", account.display_name));
                 }
+                let route_url = match (&account.route_host, account.route_port) {
+                    (Some(h), Some(p)) if !h.is_empty() => {
+                        let kind = account.route_kind.as_deref().unwrap_or("http");
+                        let auth = match (&account.route_user, &account.route_pass) {
+                            (Some(u), Some(pw)) if !u.is_empty() => format!("{}:{}@", u, pw),
+                            (Some(u), _) if !u.is_empty() => format!("{}@", u),
+                            _ => String::new(),
+                        };
+                        Some(format!("{}://{}{}:{}", kind, auth, h, p))
+                    }
+                    _ => None,
+                };
                 specs.push((
                     LaunchSpec {
                         account_id: Some(account.id.clone()),
@@ -613,6 +660,7 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
                         options: request.options.clone(),
                     },
                     Some(account.cookie.clone()),
+                    route_url,
                 ));
             }
             Ok(())
@@ -646,10 +694,10 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
             );
         };
         // Server planning for multi-account batches.
-        let mut jobs: Vec<Option<String>> = specs.iter().map(|(s, _)| s.job_id.clone()).collect();
+        let mut jobs: Vec<Option<String>> = specs.iter().map(|(s, _, _)| s.job_id.clone()).collect();
         let mut follow_first = false;
         let place = specs.first().and_then(|(s, _)| s.place_id);
-        if let (Some(place), false) = (place, specs.iter().any(|(s, _)| s.sandbox || s.private_link.is_some())) {
+        if let (Some(place), false) = (place, specs.iter().any(|(s, _, _)| s.sandbox || s.private_link.is_some())) {
             if mode == "same" && total > 1 && jobs.iter().all(Option::is_none) {
                 emit(0, 0, false, "", "Finding a server with room for everyone…");
                 let picked = tauri::async_runtime::block_on(rbx.servers(place, None))
@@ -677,7 +725,7 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
         let mut launched = 0;
         let mut failed = 0;
         let mut first_id: Option<u32> = None;
-        for (index, (mut spec, cookie)) in specs.into_iter().enumerate() {
+        for (index, (mut spec, cookie, route_url)) in specs.into_iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
                 break;
             }
@@ -702,6 +750,11 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
             spec.job_id = jobs[index].clone();
             let label = spec.label.clone();
             emit(launched, failed, false, &label, "");
+            if let Some(url) = &route_url {
+                std::env::set_var("ROVE_ACCOUNT_ROUTE", url);
+            } else {
+                std::env::remove_var("ROVE_ACCOUNT_ROUTE");
+            }
             match manager.spawn(spec, cookie) {
                 Ok(id) => {
                     launched += 1;

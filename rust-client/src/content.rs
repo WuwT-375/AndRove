@@ -5,7 +5,7 @@
 //! (`ROBLOX_CONTENT_DIR`, the folder that also holds the fonts), in a folder
 //! per set named after the client version they come from, for example
 //! `core-scripts/0.751.0.7511587/Modules/Common/CommonUtil.lua`.
-//! `roblox_content_manifest.json` lists every file of every set with its size
+//! `content_manifest.json` lists every file of every set with its size
 //! and SHA-256, and `tools/fetch-roblox-content.py` downloads them.
 //!
 //! A set is used whole or not at all: when its folder is absent, or a file is
@@ -58,7 +58,7 @@ pub(crate) enum Unusable {
 pub(crate) fn set(name: &str) -> Option<&'static Set> {
     static SETS: OnceLock<HashMap<String, Set>> = OnceLock::new();
     SETS.get_or_init(|| {
-        serde_json::from_str::<Manifest>(include_str!("roblox_content_manifest.json"))
+        serde_json::from_str::<Manifest>(include_str!("content_manifest.json"))
             .map(|manifest| manifest.sets)
             .unwrap_or_default()
     })

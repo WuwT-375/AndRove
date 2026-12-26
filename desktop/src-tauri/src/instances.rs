@@ -678,10 +678,19 @@ impl Manager {
             let manager = Arc::clone(self);
             std::thread::spawn(move || {
                 let outcome = (|| -> Result<(), String> {
+                    // Apply per-account route if present (set by the caller via env).
                     use headless_luau::account_auth::AccountSession;
                     use headless_luau::allocation::{request_allocation, AllocationResult, JoinTarget, Selection};
                     use headless_luau::live_session;
 
+                    // Per-account route: write URL to a temp file and point the client at it.
+                    if let Ok(route_url) = std::env::var("ROVE_ACCOUNT_ROUTE") {
+                        if !route_url.is_empty() {
+                            let tmp = std::env::temp_dir().join(format!("rove-route-{}.txt", id));
+                            let _ = std::fs::write(&tmp, &route_url);
+                            std::env::set_var("ROVE_CLIENT_HTTP_PROXY_FILE", &tmp);
+                        }
+                    }
                     let mut account = AccountSession::from_cookie(&cookie).map_err(|e| format!("{e}"))?;
                     let user_id = account.validate().map_err(|e| format!("{e}"))?.user_id();
                     let target = JoinTarget {
