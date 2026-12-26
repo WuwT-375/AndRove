@@ -936,10 +936,23 @@ impl Rbx {
     }
 
     pub async fn universe_of(&self, place_id: u64) -> Result<u64, String> {
-        let v = self
+        // Primary endpoint (sometimes returns empty / 403 for certain places).
+        if let Ok(v) = self
             .get(&format!("https://apis.roblox.com/universes/v1/places/{place_id}/universe"), None)
-            .await?;
-        v["universeId"].as_u64().filter(|id| *id > 0).ok_or_else(|| "That place does not exist".into())
+            .await
+        {
+            if let Some(id) = v["universeId"].as_u64().filter(|id| *id > 0) {
+                return Ok(id);
+            }
+        }
+        // Fallback: multiget-place-details (more reliable, returns universeId).
+        let url = format!("https://games.roblox.com/v1/games/multiget-place-details?placeIds={place_id}");
+        let v = self.get(&url, None).await.map_err(|e| format!("Place lookup failed: {e}"))?;
+        v["data"]
+            .get(0)
+            .and_then(|d| d["universeId"].as_u64())
+            .filter(|id| *id > 0)
+            .ok_or_else(|| "That place does not exist".into())
     }
 
     pub async fn game_details(&self, place_id: u64) -> Result<GameDetails, String> {

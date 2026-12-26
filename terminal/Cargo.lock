@@ -901,7 +901,6 @@ dependencies = [
  "hashbrown 0.16.1",
  "libc",
  "md-5",
- "mimalloc",
  "mlua",
  "mlua-sys",
  "ofb",

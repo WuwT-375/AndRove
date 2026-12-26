@@ -6,7 +6,7 @@ rust-version = "1.88"
 publish = false
 
 [dependencies]
-headless-luau = { path = "../rust-client", optional = true }
+headless-luau = { path = "../rust-client", optional = true, default-features = false, features = ["rust-host", "rbx-rtcio"] }
 rove-client-core = { path = "../client-core", optional = true }
 libc = "=0.2.191"
 ratatui = "=0.29.0"
@@ -18,7 +18,6 @@ ureq = "=2.9.7"
 url = "=2.5.8"
 unicode-segmentation = "=1.13.3"
 unicode-width = "=0.2.0"
-mimalloc = { version = "=0.1.52", default-features = false, features = ["override", "v2"] }
 
 [features]
 default = []
@@ -44,3 +43,8 @@ libmimalloc-sys = { path = "../rust-client/vendor/libmimalloc-sys" }
 [profile.release]
 opt-level = 2
 strip = true
+
+# mimalloc overrides libc malloc through a native .init_array constructor, which
+# segfaults on Android (Bionic) before main() runs. Android builds use the system allocator.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+mimalloc = { version = "=0.1.52", default-features = false, features = ["override", "v2"] }

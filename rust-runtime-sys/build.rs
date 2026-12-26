@@ -61,7 +61,10 @@ fn main() {
             config.define("CMAKE_TOOLCHAIN_FILE", &toolchain);
             config.define("ANDROID_ABI", "arm64-v8a");
             config.define("ANDROID_PLATFORM", "android-21");
-            config.define("ANDROID_STL", "c++_static");
+            // Static libc++ linked into a cdylib (.so) is unreliable: exception/RTTI
+            // symbols referenced only via vtables end up unresolved at dlopen time
+            // (`cannot locate symbol _ZNSt9exceptionD2Ev`). Use the shared runtime.
+            config.define("ANDROID_STL", "c++_shared");
             // Prefer the NDK clang.
             let toolchain_bin = format!("{}/toolchains/llvm/prebuilt/linux-x86_64/bin", ndk);
             config.define("CMAKE_C_COMPILER", &format!("{}/aarch64-linux-android21-clang", toolchain_bin));
@@ -88,7 +91,7 @@ fn main() {
     match env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("macos") => println!("cargo:rustc-link-lib=c++"),
         Ok("linux") => println!("cargo:rustc-link-lib=stdc++"),
-        Ok("android") => println!("cargo:rustc-link-lib=c++_static"),
+        Ok("android") => println!("cargo:rustc-link-lib=c++_shared"),
         Ok("windows") => {}
         other => panic!("unsupported target OS: {other:?}"),
     }

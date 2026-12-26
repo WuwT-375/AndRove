@@ -78,6 +78,14 @@ fn worker_path() -> PathBuf {
     if let Some(path) = std::env::var_os("ROVE_WORKER_BIN") {
         return path.into();
     }
+    #[cfg(target_os = "android")]
+    {
+        // current_exe() is app_process here, so locate this library's directory instead.
+        // The worker is packaged as lib/arm64-v8a/librove_session_worker.so.
+        if let Some(dir) = native_library_dir() {
+            return dir.join("librove_session_worker.so");
+        }
+    }
     if let Ok(exe) = std::env::current_exe() {
         let bundled = exe.with_file_name(format!("rove-session-worker{}", std::env::consts::EXE_SUFFIX));
         if bundled.is_file() {
@@ -86,6 +94,15 @@ fn worker_path() -> PathBuf {
     }
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     home.join(".cache/rove-terminal/target/release/rove-session-worker")
+}
+
+#[cfg(target_os = "android")]
+fn native_library_dir() -> Option<PathBuf> {
+    let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
+    maps.lines()
+        .find(|line| line.ends_with("/librove_desktop_lib.so"))
+        .and_then(|line| line.split_whitespace().last())
+        .and_then(|path| PathBuf::from(path).parent().map(PathBuf::from))
 }
 
 // ---------- app ----------

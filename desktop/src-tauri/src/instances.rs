@@ -731,6 +731,11 @@ impl Manager {
         let inst = inner.instances.iter_mut().find(|i| i.id == id).ok_or("That client is gone")?;
         let spec = inst.spec.clone();
         let mut command = Command::new(&worker);
+        // Android: the worker lives in the app's native library dir, next to libc++_shared.so.
+        #[cfg(target_os = "android")]
+        if let Some(dir) = worker.parent() {
+            command.env("LD_LIBRARY_PATH", dir);
+        }
         // An update can name an object the client hasn't received yet (the
         // server sent it out of order). Queue it until the object arrives
         // instead of stopping the Luau engine over it.
