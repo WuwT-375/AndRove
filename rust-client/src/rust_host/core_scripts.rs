@@ -7,7 +7,7 @@
 //! `getscriptclosure`). Rove always gives CoreGui its `RobloxGui` with a
 //! `Modules` folder. The modules in it are Roblox's own files, which are not
 //! Rove's to distribute: they are read from the content folder
-//! (`crate::roblox_content`, set `core-scripts`), one small, dependency-light
+//! (`crate::content`, set `core-scripts`), one small, dependency-light
 //! part of the client's tree, `Modules.Common`, at the pinned client version.
 //! Each `.lua` file is a ModuleScript and each directory a Folder, as in the
 //! client. Without those files `Modules` is empty.
@@ -36,11 +36,11 @@ pub(super) struct Module {
 
 /// The modules the content folder `root` provides.
 pub(super) fn modules_in(root: Option<&Path>) -> Vec<Module> {
-    let pinned = modules(crate::roblox_content::load(root, "core-scripts"));
+    let pinned = modules(crate::content::load(root, "core-scripts"));
     if pinned.is_empty() {
         return pinned;
     }
-    with_removed(pinned, modules(crate::roblox_content::load(root, "core-scripts-removed")))
+    with_removed(pinned, modules(crate::content::load(root, "core-scripts-removed")))
 }
 
 /// The client's modules and, beside them, the removed ones. A removed module

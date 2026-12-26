@@ -7,7 +7,7 @@
 //! `rate` per second; a 429 pauses the whole job with a growing backoff.
 
 use crate::owner::{CheckOutcome, OwnerVault, FAKE_MARKER};
-use crate::roblox::Rbx;
+use crate::games::Rbx;
 use serde_json::{json, Value};
 use std::{
     sync::{

@@ -143,5 +143,5 @@ pub(crate) fn load(root: Option<&Path>, name: &str) -> Vec<(String, String)> {
 }
 
 #[cfg(test)]
-#[path = "roblox_content_tests.rs"]
+#[path = "content_tests.rs"]
 pub(crate) mod tests;

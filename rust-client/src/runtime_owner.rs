@@ -1069,7 +1069,7 @@ impl EventHistory {
 /// `PlayEmote` BindableFunction, and scripts written for real games read
 /// `Character.Animate`. The sandbox has no server, so they are added here when
 /// the content folder has Roblox's R15 Animate at the pinned client version
-/// (`crate::roblox_content`, set `avatar-scripts`): that script is Roblox's,
+/// (`crate::content`, set `avatar-scripts`): that script is Roblox's,
 /// so it is not in this repository or the binary. Without it the character
 /// has no Animate, as before.
 pub fn sandbox_snapshot() -> Result<Value, String> {
@@ -1082,7 +1082,7 @@ pub fn sandbox_snapshot() -> Result<Value, String> {
 
 /// Roblox's R15 Animate script, if the content folder `root` has the pinned file.
 fn animate_script(root: Option<&std::path::Path>) -> Option<String> {
-    crate::roblox_content::load(root, "avatar-scripts")
+    crate::content::load(root, "avatar-scripts")
         .into_iter()
         .find_map(|(path, text)| (path == "humanoidAnimateR15.lua").then_some(text))
 }
@@ -1223,7 +1223,7 @@ mod tests {
     /// Roblox's own Animate, where this machine has the file.
     #[test]
     fn sandbox_character_has_roblox_default_animate_script_running() {
-        let Some(root) = crate::roblox_content::tests::installed(
+        let Some(root) = crate::content::tests::installed(
             "avatar-scripts",
             "sandbox_character_has_roblox_default_animate_script_running",
         ) else {

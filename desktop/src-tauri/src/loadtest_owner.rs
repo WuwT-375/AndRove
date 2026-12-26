@@ -38,12 +38,12 @@ pub trait CreatorApi {
     }
 }
 
-impl CreatorApi for crate::roblox::Rbx {
+impl CreatorApi for crate::games::Rbx {
     async fn whoami(&self, cookie: &str) -> Result<(u64, String), String> {
         self.authenticated(cookie).await.map(|(id, name, _)| (id, name))
     }
     async fn universe_of(&self, place_id: u64) -> Result<u64, String> {
-        crate::roblox::Rbx::universe_of(self, place_id).await
+        crate::games::Rbx::universe_of(self, place_id).await
     }
     async fn universe(&self, cookie: &str, universe_id: u64) -> Result<Value, String> {
         self.develop_universe(cookie, universe_id).await

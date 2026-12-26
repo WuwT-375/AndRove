@@ -1,5 +1,5 @@
 use super::{modules, modules_in, with_removed, Module, TEST_MODULES};
-use crate::roblox_content::{self, tests::TestContent};
+use crate::content::{self, tests::TestContent};
 use crate::rust_host::{install_bindings, scheduler, world::World};
 use mlua::Lua;
 use serde_json::json;
@@ -56,7 +56,7 @@ fn files_of_the_content_folder_become_modules_under_roblox_gui() {
             ("Modules/NotAModule.txt", "left alone: only .lua files are modules"),
         ],
     );
-    let (lua, scheduler) = vm(modules(roblox_content::read(&content.root, &content.set).unwrap()));
+    let (lua, scheduler) = vm(modules(content::read(&content.root, &content.set).unwrap()));
     run(
         &lua,
         &scheduler,
@@ -106,10 +106,10 @@ fn without_the_content_folder_roblox_gui_has_an_empty_modules_folder() {
 /// that require each other would fail in stranger ways than an empty one.
 #[test]
 fn a_content_folder_with_a_wrong_file_gives_no_modules() {
-    let pinned = roblox_content::set("core-scripts").unwrap();
+    let pinned = content::set("core-scripts").unwrap();
     let files: Vec<(&str, &str)> = pinned.files.iter().map(|file| (file.path.as_str(), "return nil\n")).collect();
     let content = TestContent::new("core-wrong", &pinned.folder, &files);
-    assert!(matches!(roblox_content::read(&content.root, pinned), Err(roblox_content::Unusable::Wrong(_))));
+    assert!(matches!(content::read(&content.root, pinned), Err(content::Unusable::Wrong(_))));
     let found = modules_in(Some(&content.root));
     assert!(found.is_empty());
     let (lua, scheduler) = vm(found);
@@ -119,11 +119,11 @@ fn a_content_folder_with_a_wrong_file_gives_no_modules() {
 /// Roblox's own modules, where this machine has them.
 #[test]
 fn core_gui_holds_the_pinned_common_modules() {
-    let Some(root) = roblox_content::tests::installed("core-scripts", "core_gui_holds_the_pinned_common_modules") else {
+    let Some(root) = content::tests::installed("core-scripts", "core_gui_holds_the_pinned_common_modules") else {
         return;
     };
-    let found = modules(roblox_content::load(Some(&root), "core-scripts"));
-    assert_eq!(found.len(), roblox_content::set("core-scripts").unwrap().files.len());
+    let found = modules(content::load(Some(&root), "core-scripts"));
+    assert_eq!(found.len(), content::set("core-scripts").unwrap().files.len());
     let paths: Vec<String> = found.iter().map(|module| module.path.clone()).collect();
     let (lua, scheduler) = vm(found);
     lua.globals().set("module_paths", lua.create_sequence_from(paths).unwrap()).unwrap();
@@ -200,7 +200,7 @@ fn fast_flags_are_defined_read_and_shared_with_setfflag() {
 /// The flag modules themselves, where this machine has Roblox's files.
 #[test]
 fn roblox_flag_modules_can_be_required() {
-    let Some(root) = roblox_content::tests::installed("core-scripts", "roblox_flag_modules_can_be_required") else {
+    let Some(root) = content::tests::installed("core-scripts", "roblox_flag_modules_can_be_required") else {
         return;
     };
     let (lua, scheduler) = vm(modules_in(Some(&root)));
@@ -228,7 +228,7 @@ fn removed_modules_join_the_tree_without_replacing_any() {
         "core-scripts/removed",
         &[("Modules/Common/Kept.lua", "return 'removed'\n"), ("Modules/Common/Gone.lua", "return 'gone'\n")],
     );
-    let read = |content: &TestContent| modules(roblox_content::read(&content.root, &content.set).unwrap());
+    let read = |content: &TestContent| modules(content::read(&content.root, &content.set).unwrap());
     // none without the client's own modules
     assert!(with_removed(Vec::new(), read(&removed)).is_empty());
     let (lua, scheduler) = vm(with_removed(read(&pinned), read(&removed)));
@@ -242,8 +242,8 @@ fn removed_modules_join_the_tree_without_replacing_any() {
         assert(getrenv().require(common.Gone) == "gone")
         "#,
     );
-    let pinned_set = roblox_content::set("core-scripts").unwrap();
-    for file in &roblox_content::set("core-scripts-removed").unwrap().files {
+    let pinned_set = content::set("core-scripts").unwrap();
+    for file in &content::set("core-scripts-removed").unwrap().files {
         assert!(pinned_set.files.iter().all(|kept| kept.path != file.path), "{}", file.path);
     }
 }
@@ -254,17 +254,17 @@ fn removed_modules_join_the_tree_without_replacing_any() {
 #[test]
 fn the_removed_constants_module_loads_like_the_unc_check_expects() {
     const TEST: &str = "the_removed_constants_module_loads_like_the_unc_check_expects";
-    let Some(root) = roblox_content::tests::installed("core-scripts", TEST) else {
+    let Some(root) = content::tests::installed("core-scripts", TEST) else {
         return;
     };
     // the pinned client alone does not have it
-    let (lua, scheduler) = vm(modules(roblox_content::load(Some(&root), "core-scripts")));
+    let (lua, scheduler) = vm(modules(content::load(Some(&root), "core-scripts")));
     run(
         &lua,
         &scheduler,
         r#"assert(game:GetService("CoreGui").RobloxGui.Modules.Common:FindFirstChild("Constants") == nil)"#,
     );
-    if roblox_content::tests::installed("core-scripts-removed", TEST).is_none() {
+    if content::tests::installed("core-scripts-removed", TEST).is_none() {
         return;
     }
     let (lua, scheduler) = vm(modules_in(Some(&root)));

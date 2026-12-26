@@ -81,10 +81,12 @@ pub struct Presence {
 /// proxy, VPN or filtered network). No cookies or query strings are included.
 fn unreachable_reason(url: &str, e: &reqwest::Error) -> String {
     if e.is_timeout() {
+        return format!("timed out reaching {url}");
     }
     let host = url::Url::parse(url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
+        .unwrap_or_else(|| "the server".into());
     let mut chain = Vec::new();
     let mut source: Option<&dyn std::error::Error> = std::error::Error::source(e);
     while let Some(err) = source {
@@ -93,17 +95,21 @@ fn unreachable_reason(url: &str, e: &reqwest::Error) -> String {
     }
     let detail = chain.join(": ").to_lowercase();
     let why = if detail.contains("dns") || detail.contains("lookup") || detail.contains("resolve") || detail.contains("nodename") {
+        "could not resolve the address (DNS)"
     } else if detail.contains("certificate") || detail.contains("tls") || detail.contains("ssl") || detail.contains("handshake") {
-        "the secure connection failed (TLS/certificate); a proxy, antivirus or network filter may be intercepting it, or the computer's clock is wrong"
+        "the secure connection failed (TLS/certificate)"
     } else if detail.contains("refused") {
+        "the connection was refused"
     } else if detail.contains("reset") || detail.contains("broken pipe") || detail.contains("closed") {
-        "the connection was cut off; a VPN, proxy or network filter may be interfering"
+        "the connection was cut off"
     } else {
         "the connection failed"
     };
     let raw: String = chain.last().cloned().unwrap_or_default().chars().take(160).collect();
     if raw.is_empty() {
+        format!("{why} ({host})")
     } else {
+        format!("{why} ({host}): {raw}")
     }
 }
 
@@ -274,14 +280,18 @@ async fn read_reply(response: reqwest::Response, via: Via) -> Option<PublicReply
 
 fn interpret(status: u16, bytes: &[u8]) -> Result<Value, String> {
     if bytes.len() > MAX_BODY {
+        return Err("reply too large".into());
     }
     if status == 401 {
         return Err("signed-out".into());
     }
     if status == 429 {
+        return Err("rate limited".into());
     }
     if !(200..300).contains(&status) {
+        return Err(user_facing_error(bytes).unwrap_or_else(|| format!("HTTP {status}")));
     }
+    serde_json::from_slice(bytes).map_err(|e| format!("invalid JSON: {e}"))
 }
 
 enum PublicVia {
@@ -445,7 +455,9 @@ impl ProxyPool {
 
     /// Errors never include the URL.
     pub fn new(url: &str) -> Result<Self, String> {
+        let parsed = url::Url::parse(url).map_err(|_| "invalid proxy URL".to_owned())?;
         if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+            return Err("proxy URL must be http(s) with a host".into());
         }
         let first = Self::client(url)?;
         let slots = (0..PROXY_SLOTS)
@@ -687,8 +699,10 @@ impl Rbx {
     ) -> Result<Value, String> {
         let host_ok = url::Url::parse(url)
             .ok()
+            .and_then(|u| u.host_str().map(|h| h.ends_with("roblox.com") || h.ends_with(".roblox.com")))
             .unwrap_or(false);
         if !host_ok {
+            return Err("refusing request to non-allowlisted host".into());
         }
         // Public, cookie-less calls may take the proxy / Rove API. Anything
         // with a cookie never enters this branch.
@@ -797,6 +811,7 @@ impl Rbx {
         for chunk in user_ids.chunks(90) {
             let ids: Vec<String> = chunk.iter().map(u64::to_string).collect();
             let url = format!(
+                "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={}&size=150x150&format=Png&isCircular=false",
                 ids.join(",")
             );
             if let Ok(v) = self.get(&url, None).await {
@@ -815,6 +830,7 @@ impl Rbx {
         for chunk in universe_ids.chunks(90) {
             let ids: Vec<String> = chunk.iter().map(u64::to_string).collect();
             let url = format!(
+                "https://thumbnails.roblox.com/v1/games/icons?universeIds={}&size=256x256&format=Png&isCircular=false",
                 ids.join(",")
             );
             if let Ok(v) = self.get(&url, None).await {
@@ -905,6 +921,9 @@ impl Rbx {
             return Err("Place ID is invalid".into());
         }
         let universe = self.universe_of(place_id).await?;
+        let games_url = format!("https://games.roblox.com/v1/games?universeIds={universe}");
+        let votes_url = format!("https://games.roblox.com/v1/games/votes?universeIds={universe}");
+        let thumbs_url = format!("https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds={universe}&countPerUniverse=1&defaults=true&size=768x432&format=Png&isCircular=false");
         let universes = [universe];
         let (games, votes, icons, thumbs) = tokio::join!(
             self.get(&games_url, None),
@@ -913,6 +932,7 @@ impl Rbx {
             self.get(&thumbs_url, None),
         );
         let games = games?;
+        let game = games["data"].get(0).ok_or("No details for that place")?;
         let approval = votes.ok().and_then(|v| {
             let row = v["data"].get(0)?.clone();
             let up = row["upVotes"].as_f64()?;
@@ -949,6 +969,7 @@ impl Rbx {
     pub async fn servers_sorted(&self, place_id: u64, cursor: Option<&str>, emptiest_first: bool) -> Result<(Vec<Server>, Option<String>), String> {
         let (order, exclude_full) = if emptiest_first { ("Asc", true) } else { ("Desc", false) };
         let mut url = format!(
+            "https://games.roblox.com/v1/games/{place_id}/servers/Public?sortOrder={order}&excludeFullGames={exclude_full}&limit=100"
         );
         if let Some(cursor) = cursor.filter(|c| !c.is_empty() && c.len() < 2048) {
             url.push_str("&cursor=");
@@ -973,20 +994,21 @@ impl Rbx {
     }
 
     pub async fn user_by_name(&self, name: &str) -> Result<(u64, String, String), String> {
+        let url = "https://users.roblox.com/v1/usernames/users";
         let v = self
-            .post(
-                None,
-                &json!({"usernames": [name.trim_start_matches('@')], "excludeBannedUsers": true}),
-            )
+            .post(url, None, &json!({"usernames": [name.trim_start_matches('@')], "excludeBannedUsers": true}))
             .await?;
+        let row = v["data"].get(0).ok_or("No user with that name")?;
+        let id = row["id"].as_u64().ok_or("User id missing")?;
         Ok((
+            id,
             row["name"].as_str().unwrap_or_default().to_owned(),
             row["displayName"].as_str().unwrap_or_default().to_owned(),
         ))
     }
 }
 
-/// free private servers on this experience." Bounded and single-line.
+fn user_facing_error(body: &[u8]) -> Option<String> {
     let v: Value = serde_json::from_slice(body).ok()?;
     let e = v["errors"].get(0)?;
     let text = e["userFacingMessage"]
@@ -1114,11 +1136,10 @@ pub fn check_create(info: &PrivateServerInfo, expected_price: u64) -> Result<(),
         return Err("This game doesn't allow private servers".into());
     }
     if info.price != expected_price {
-        return Err(format!(
-            info.price
-        ));
+        return Err(format!("Private server price changed to {}", info.price));
     }
     if info.owned.len() as u64 >= info.limit {
+        return Err("You already have the maximum number of private servers".into());
     }
     Ok(())
 }
@@ -1358,20 +1379,26 @@ impl Rbx {
 #[allow(dead_code)]
 impl Rbx {
     pub async fn develop_universe(&self, cookie: &str, universe_id: u64) -> Result<Value, String> {
+        self.get(&format!("https://develop.roblox.com/v1/universes/{universe_id}"), Some(cookie)).await
     }
 
     /// `{"data":[{"universeId", "canManage", "canCloudEdit"}]}`.
     pub async fn develop_permissions(&self, cookie: &str, universe_ids: &[u64]) -> Result<Value, String> {
         let ids: Vec<String> = universe_ids.iter().take(100).map(|id| format!("ids={id}")).collect();
+        let url = format!("https://develop.roblox.com/v1/universes/multiget/permissions?{}", ids.join("&"));
+        self.get(&url, Some(cookie)).await
     }
 
     /// The groups whose experiences this account may manage: `{"data":[{"id","name"}]}`.
     pub async fn develop_manageable_groups(&self, cookie: &str) -> Result<Value, String> {
+        self.get("https://develop.roblox.com/v1/user/groups/canmanage", Some(cookie)).await
     }
 
     /// One page of the account's own universes (or a group's, with `group`).
     pub async fn develop_universes(&self, cookie: &str, group: Option<u64>, cursor: Option<&str>) -> Result<Value, String> {
         let base = match group {
+            Some(g) => format!("https://develop.roblox.com/v1/groups/{g}/universes"),
+            None => "https://develop.roblox.com/v1/user/universes".into(),
         };
         let mut url = url::Url::parse(&base).map_err(|e| e.to_string())?;
         url.query_pairs_mut().append_pair("isArchived", "false").append_pair("limit", "50").append_pair("sortOrder", "Desc");

@@ -81,7 +81,7 @@ mod platform_content;
 pub mod program_check;
 pub mod render_assets;
 pub mod render_projection;
-mod roblox_content;
+mod content;
 pub mod runtime_owner;
 pub mod runtime_sources;
 pub mod save_game;
