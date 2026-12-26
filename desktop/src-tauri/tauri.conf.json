@@ -75,7 +75,7 @@
       }
     },
     "resources": {
-      "../../vendor/roblox-player-scripts-751/": "data/vendor/roblox-player-scripts-751/"
+      "../../vendor/player-scripts-751/": "data/vendor/player-scripts-751/"
     }
   }
 }

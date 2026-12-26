@@ -28,8 +28,8 @@ mod instances;
 mod logbook;
 #[path = "../../src-tauri/src/library.rs"]
 mod library;
-#[path = "../../src-tauri/src/roblox.rs"]
-mod roblox;
+#[path = "../../src-tauri/src/games.rs"]
+mod games;
 #[path = "../../src-tauri/src/util.rs"]
 mod util;
 #[path = "../../src-tauri/src/vault.rs"]
@@ -53,7 +53,7 @@ use axum::{
 };
 use instances::{InstanceView, LaunchOptions, LaunchSpec, Manager, UiRequest};
 use library::{GameRef, Library};
-use roblox::Rbx;
+use games::Rbx;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::{
@@ -2358,7 +2358,7 @@ async fn roblox_public(
     let Some(url) = q.get("url").filter(|u| !u.is_empty()) else {
         return fail(StatusCode::BAD_REQUEST, "Pass ?url=<https Roblox API URL>");
     };
-    if !roblox::may_use_public_route(&reqwest::Method::GET, url, false, false) {
+    if !games::may_use_public_route(&reqwest::Method::GET, url, false, false) {
         return fail(StatusCode::FORBIDDEN, "Only public Roblox endpoints are allowed");
     }
     let reply = match app.rbx.public_cached(url) {
@@ -2375,7 +2375,7 @@ async fn roblox_public(
             }
         }
     };
-    if reply.body.len() > roblox::PUBLIC_MAX_BODY {
+    if reply.body.len() > games::PUBLIC_MAX_BODY {
         return fail(StatusCode::BAD_GATEWAY, "Roblox's reply was too large");
     }
     if serde_json::from_slice::<serde::de::IgnoredAny>(&reply.body).is_err() {

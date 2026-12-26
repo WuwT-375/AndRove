@@ -304,7 +304,7 @@ fn static_api_tables_match_the_parsed_api_dump() {
     use serde_json::Value as Json;
     use std::collections::{HashMap, HashSet};
     let text = std::fs::read_to_string(
-        crate::runtime_sources::data_root().join("vendor/roblox-player-scripts-751/API-Dump.json"),
+        crate::runtime_sources::data_root().join("vendor/player-scripts-751/API-Dump.json"),
     )
     .unwrap();
     let dump: Json = serde_json::from_str(&text).unwrap();

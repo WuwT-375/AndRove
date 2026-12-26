@@ -5,7 +5,7 @@ mod logbook;
 #[cfg(target_os = "macos")]
 mod recorder;
 mod library;
-mod roblox;
+mod games;
 mod util;
 #[cfg(windows)]
 mod windows_private;
@@ -17,7 +17,7 @@ mod loadtest_owner;
 
 use instances::{LaunchOptions, LaunchSpec, Manager};
 use library::{GameRef, Library};
-use roblox::Rbx;
+use games::Rbx;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -296,7 +296,6 @@ async fn accounts_add(state: State<'_, AppState>, cookies: Vec<String>, group: O
                     "display_name": display_name, "updated": added}));
             }
             Err(e) if e == "signed-out" => {
-                results.push(json!({"index": index, "ok": false, "error": "Roblox says this sign-in has expired"}))
             }
             Err(e) => results.push(json!({"index": index, "ok": false, "error": e})),
         }
@@ -361,7 +360,6 @@ fn accounts_remove(state: State<'_, AppState>, ids: Vec<String>) -> Res<Vec<Acco
     })
 }
 
-/// Re-check sign-ins and refresh Robux. Returns the updated list.
 #[tauri::command]
 async fn accounts_check(state: State<'_, AppState>, ids: Vec<String>) -> Res<Vec<AccountView>> {
     let targets: Vec<(String, String)> = state.with_vault(|vault| {
@@ -444,12 +442,12 @@ async fn accounts_info(state: State<'_, AppState>) -> Res<Value> {
 // ---------- games ----------
 
 #[tauri::command]
-async fn games_search(state: State<'_, AppState>, query: String) -> Res<Vec<roblox::GameCard>> {
+async fn games_search(state: State<'_, AppState>, query: String) -> Res<Vec<games::GameCard>> {
     state.rbx.search(&query).await
 }
 
 #[tauri::command]
-async fn game_details(state: State<'_, AppState>, place_id: u64) -> Res<roblox::GameDetails> {
+async fn game_details(state: State<'_, AppState>, place_id: u64) -> Res<games::GameDetails> {
     state.rbx.game_details(place_id).await
 }
 
@@ -466,7 +464,6 @@ async fn user_lookup(state: State<'_, AppState>, name: String) -> Res<Value> {
     Ok(json!({"user_id": id, "name": name, "display_name": display, "avatar": avatar}))
 }
 
-/// Where is @user right now? Presence needs any signed-in account; Roblox
 /// only reveals a server when the user's privacy settings allow it.
 #[tauri::command]
 async fn user_follow(state: State<'_, AppState>, name: String) -> Res<Value> {
@@ -494,19 +491,19 @@ fn account_cookie(state: &AppState, account_id: &str) -> Res<(u64, String)> {
 
 /// One page of an account's friends (in-game first), read with its own cookie.
 #[tauri::command]
-async fn friends_list(state: State<'_, AppState>, account_id: String, offset: Option<usize>) -> Res<roblox::FriendsPage> {
+async fn friends_list(state: State<'_, AppState>, account_id: String, offset: Option<usize>) -> Res<games::FriendsPage> {
     let (user_id, cookie) = account_cookie(&state, &account_id)?;
     state.rbx.friends_page(&cookie, user_id, offset.unwrap_or(0)).await
 }
 
 #[tauri::command]
-async fn private_server_info(state: State<'_, AppState>, account_id: String, universe_id: u64) -> Res<roblox::PrivateServerInfo> {
+async fn private_server_info(state: State<'_, AppState>, account_id: String, universe_id: u64) -> Res<games::PrivateServerInfo> {
     let (user_id, cookie) = account_cookie(&state, &account_id)?;
     state.rbx.private_server_info(&cookie, user_id, universe_id).await
 }
 
 #[tauri::command]
-async fn private_server_link(state: State<'_, AppState>, account_id: String, server_id: u64) -> Res<roblox::PrivateServerLink> {
+async fn private_server_link(state: State<'_, AppState>, account_id: String, server_id: u64) -> Res<games::PrivateServerLink> {
     let (_, cookie) = account_cookie(&state, &account_id)?;
     state.rbx.private_server_link(&cookie, server_id).await
 }
@@ -520,7 +517,7 @@ async fn private_server_create(
     universe_id: u64,
     name: String,
     expected_price: u64,
-) -> Res<roblox::PrivateServerLink> {
+) -> Res<games::PrivateServerLink> {
     let (user_id, cookie) = account_cookie(&state, &account_id)?;
     state.rbx.private_server_create(&cookie, user_id, universe_id, &name, expected_price).await
 }
@@ -669,7 +666,6 @@ fn launch(app: tauri::AppHandle, state: State<'_, AppState>, request: LaunchRequ
                 }
             } else if mode == "spread" && jobs.iter().all(Option::is_none) {
                 emit(0, 0, false, "", "Picking a different server for each account…");
-                // Roblox's own emptiest-first list, not the busiest 100 re-sorted.
                 if let Ok((mut servers, _)) = tauri::async_runtime::block_on(rbx.servers_sorted(place, None, true)) {
                     servers.retain(|s| s.playing < s.max_players);
                     for (slot, server) in jobs.iter_mut().zip(servers.into_iter()) {
@@ -1125,13 +1121,18 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = util::private_dir(&app.path().app_data_dir()?)?;
-            // Clients read Roblox's pinned PlayerScripts and API dump from the
-            // data the app ships with (installed apps have no source tree).
+            // Runtime data (player scripts, API dump) must be a real directory.
+            // On Android the APK assets are extracted to filesDir/rove-data by AssetExtractor.
             if std::env::var_os("ROVE_DATA_ROOT").is_none() {
-                if let Ok(resources) = app.path().resource_dir() {
-                    let data = resources.join("data");
-                    if data.join("vendor/roblox-player-scripts-751").is_dir() {
-                        std::env::set_var("ROVE_DATA_ROOT", data);
+                let candidates = [
+                    data_dir.join("files/rove-data"),
+                    data_dir.join("rove-data"),
+                    app.path().resource_dir().ok().map(|r| r.join("data")).unwrap_or_default(),
+                ];
+                for cand in candidates {
+                    if cand.join("vendor/player-scripts-751").is_dir() {
+                        std::env::set_var("ROVE_DATA_ROOT", &cand);
+                        break;
                     }
                 }
             }

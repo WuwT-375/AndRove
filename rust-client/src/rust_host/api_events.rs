@@ -1,4 +1,4 @@
-// Generated from vendor/roblox-player-scripts-751/Full-API-Dump.json: every event a
+// Generated from vendor/player-scripts-751/Full-API-Dump.json: every event a
 // game script may use, as (event, declaring class), sorted by event.
 static API_EVENTS: &[(&str, &str)] = &[
     ("Activated", "GuiButton"),

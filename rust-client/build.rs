@@ -39,7 +39,7 @@ fn checked(command: &mut Command) {
 fn generate_api_tables(root: &Path) {
     use std::collections::{BTreeMap, BTreeSet, HashMap};
     use std::fmt::Write as _;
-    let dump_path = root.join("vendor/roblox-player-scripts-751/API-Dump.json");
+    let dump_path = root.join("vendor/player-scripts-751/API-Dump.json");
     println!("cargo:rerun-if-changed={}", dump_path.display());
     let text = fs::read_to_string(&dump_path).expect("pinned API dump unavailable");
     let dump: serde_json::Value = serde_json::from_str(&text).expect("pinned API dump is not JSON");

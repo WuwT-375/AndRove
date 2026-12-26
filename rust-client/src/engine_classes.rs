@@ -1637,7 +1637,7 @@ mod tests {
         assert!(is_service_class("RunService"));
 
         let dump: Value = serde_json::from_str(include_str!(
-            "../../vendor/roblox-player-scripts-751/Full-API-Dump.json"
+            "../../vendor/player-scripts-751/Full-API-Dump.json"
         ))
         .expect("pinned Full-API-Dump.json");
         let classes = dump["Classes"].as_array().unwrap();

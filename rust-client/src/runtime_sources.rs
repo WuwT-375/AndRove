@@ -80,7 +80,7 @@ pub fn data_root() -> &'static Path {
     static ROOT: OnceLock<PathBuf> = OnceLock::new();
     ROOT.get_or_init(|| {
         if let Some(root) = std::env::var_os("ROVE_DATA_ROOT").map(PathBuf::from) {
-            if root.join("vendor/roblox-player-scripts-751").is_dir() {
+            if root.join("vendor/player-scripts-751").is_dir() {
                 return root;
             }
         }
@@ -89,7 +89,7 @@ pub fn data_root() -> &'static Path {
             .ok()
             .and_then(|exe| Some(exe.parent()?.join("data")))
         {
-            if root.join("vendor/roblox-player-scripts-751").is_dir() {
+            if root.join("vendor/player-scripts-751").is_dir() {
                 return root;
             }
         }
@@ -524,7 +524,7 @@ pub fn load_builtin_player_scripts(repo_root: &Path) -> Result<Value> {
 }
 
 fn load_builtin_player_scripts_from_disk(repo_root: &Path) -> Result<Value> {
-    let bundle = repo_root.join("vendor/roblox-player-scripts-751");
+    let bundle = repo_root.join("vendor/player-scripts-751");
     let canonical_bundle = bundle.canonicalize()?;
     let provenance: Value = read_json(&bundle.join("provenance.json"))?;
     let bytecode_manifest: Value = read_json(&bundle.join("bytecode-v6-manifest.json"))?;

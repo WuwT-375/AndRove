@@ -13,7 +13,7 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 fn dump() -> Json {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../vendor/roblox-player-scripts-751/API-Dump.json"
+        "/../vendor/player-scripts-751/API-Dump.json"
     );
     serde_json::from_str(&std::fs::read_to_string(path).expect("API dump")).expect("API dump json")
 }

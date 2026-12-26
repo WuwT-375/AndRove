@@ -21,7 +21,7 @@
 //! through tagged lines the client manager takes out of the console.
 use crate::instances::{LaunchOptions, LaunchSpec, Manager, API_MARK};
 use crate::loadtest_owner::{self as owner, Grant};
-use crate::roblox::Rbx;
+use crate::games::Rbx;
 use crate::util;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};

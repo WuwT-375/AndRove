@@ -612,7 +612,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
-            .join("vendor/roblox-player-scripts-751");
+            .join("vendor/player-scripts-751");
         let manifest: Value =
             serde_json::from_slice(&std::fs::read(root.join("bytecode-v6-manifest.json")).unwrap())
                 .unwrap();
@@ -729,7 +729,7 @@ mod tests {
             .to_path_buf();
         let mut sources: Vec<(String, String)> = Vec::new();
         let mut stack = vec![
-            root.join("vendor/roblox-player-scripts-751"),
+            root.join("vendor/player-scripts-751"),
             root.join("examples"),
             root.join("tests"),
         ];
@@ -865,7 +865,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
-            .join("vendor/roblox-player-scripts-751");
+            .join("vendor/player-scripts-751");
         let manifest: Value =
             serde_json::from_slice(&std::fs::read(root.join("bytecode-v6-manifest.json")).unwrap())
                 .unwrap();
