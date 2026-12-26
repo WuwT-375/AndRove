@@ -116,6 +116,12 @@ class SessionProcess(
             Command.add("--proxy-file")
             Command.add(Proxy.absolutePath)
         }
+        val Route = if (Account.Record.Proxy.IsEmpty()) {
+            "route direct"
+        } else {
+            "route ${Account.Record.Proxy.Scheme}://${Account.Record.Proxy.Host}:${Account.Record.Proxy.Port}"
+        }
+        OnFrame(JSONObject().put("kind", "notice").put("message", Route))
         val Builder = ProcessBuilder(Command)
         Builder.environment()["ROVE_TOLERATE_UNKNOWN_SETS"] = "1"
         Builder.environment()["ROVE_PROXY_ALLOW_PRIVATE"] = "1"
