@@ -73,6 +73,11 @@ object AccountVault {
             LuaMemoryMib = LuaMemoryMib.coerceIn(8, 512),
             Physics = Physics,
             Lightweight = Lightweight,
+            LastPlaceId = Existing?.Record?.LastPlaceId ?: 0L,
+            LastJobId = Existing?.Record?.LastJobId ?: "",
+            LastPrivate = Existing?.Record?.LastPrivate ?: "",
+            LastSeconds = Existing?.Record?.LastSeconds ?: 3600,
+            AutoRejoin = Existing?.Record?.AutoRejoin ?: true,
         )
         val Envelope = JSONObject()
             .put("cookie", EncryptField(Cookie))
@@ -86,6 +91,23 @@ object AccountVault {
     fun RememberIdentity(Id: String, UserId: Long, UserName: String) {
         val Next = List().map { Record ->
             if (Record.Id == Id) Record.copy(UserId = UserId, UserName = UserName) else Record
+        }
+        WriteIndex(Next)
+    }
+
+    fun RememberLaunch(Id: String, PlaceId: Long, JobId: String, PrivateLink: String, Seconds: Int, AutoRejoin: Boolean) {
+        val Next = List().map { Record ->
+            if (Record.Id != Id) {
+                Record
+            } else {
+                Record.copy(
+                    LastPlaceId = PlaceId,
+                    LastJobId = JobId,
+                    LastPrivate = PrivateLink,
+                    LastSeconds = Seconds.coerceIn(1, 2592000),
+                    AutoRejoin = AutoRejoin,
+                )
+            }
         }
         WriteIndex(Next)
     }

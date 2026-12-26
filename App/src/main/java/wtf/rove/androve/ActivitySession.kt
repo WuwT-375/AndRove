@@ -4,9 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -21,6 +23,9 @@ class ActivitySession : AppCompatActivity() {
     private val Sequence = AtomicLong(1)
     private var AttachId = -1L
     private var AfterAttach: (() -> Unit)? = null
+    private val ScriptIds = ArrayList<String>()
+    private var OpenScriptId: String? = null
+    private var LoadingPicker = false
     private val Listener: (JSONObject) -> Unit = { Frame ->
         runOnUiThread { OnFrame(Frame) }
     }
@@ -32,11 +37,46 @@ class ActivitySession : AppCompatActivity() {
         val Record = AccountVault.Get(AccountId)
         findViewById<TextView>(R.id.SessionTitle).text = Record?.Label ?: "Session"
         val PlaceExtra = intent.getLongExtra(ExtraPlace, 0L)
+        val PlaceField = findViewById<EditText>(R.id.PlaceField)
         if (PlaceExtra > 0L) {
-            findViewById<EditText>(R.id.PlaceField).setText(PlaceExtra.toString())
+            PlaceField.setText(PlaceExtra.toString())
+        } else if (Record != null && Record.LastPlaceId > 0L) {
+            PlaceField.setText(Record.LastPlaceId.toString())
         }
-        val Script = getSharedPreferences("Scripts", MODE_PRIVATE).getString(AccountId, "print(game.PlaceId)\nreturn #game.Players:GetPlayers()")
-        findViewById<EditText>(R.id.ScriptField).setText(Script)
+        if (Record != null) {
+            if (Record.LastJobId.isNotEmpty()) {
+                findViewById<EditText>(R.id.JobField).setText(Record.LastJobId)
+            }
+            if (Record.LastPrivate.isNotEmpty()) {
+                findViewById<EditText>(R.id.PrivateField).setText(Record.LastPrivate)
+            }
+            findViewById<EditText>(R.id.SecondsField).setText(Record.LastSeconds.toString())
+            findViewById<CheckBox>(R.id.AutoRejoinBox).isChecked = Record.AutoRejoin
+        }
+        val Draft = ScriptStore.Read(ScriptStore.DraftId)
+        val Legacy = getSharedPreferences("Scripts", MODE_PRIVATE).getString(AccountId, "").orEmpty()
+        findViewById<EditText>(R.id.ScriptField).setText(if (Draft.isNotEmpty()) Draft else Legacy.ifEmpty { "print(game.PlaceId)\nreturn #game.Players:GetPlayers()" })
+        FillScripts(null)
+        findViewById<Spinner>(R.id.ScriptPicker).onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(Parent: android.widget.AdapterView<*>?, View: android.view.View?, Index: Int, RowId: Long) {
+                if (LoadingPicker || Index !in ScriptIds.indices) {
+                    return
+                }
+                val Id = ScriptIds[Index]
+                if (Id.isEmpty()) {
+                    OpenScriptId = null
+                    return
+                }
+                OpenScriptId = Id
+                val Found = ScriptStore.List().firstOrNull { Record -> Record.Id == Id } ?: return
+                findViewById<EditText>(R.id.ScriptName).setText(Found.Name)
+                findViewById<CheckBox>(R.id.AutoexecBox).isChecked = Found.Autoexec
+                findViewById<EditText>(R.id.ScriptField).setText(ScriptStore.Read(Id))
+            }
+
+            override fun onNothingSelected(Parent: android.widget.AdapterView<*>?) {
+            }
+        }
         findViewById<Button>(R.id.JoinButton).setOnClickListener { Join() }
         findViewById<Button>(R.id.LeaveButton).setOnClickListener {
             Watching = false
@@ -47,6 +87,8 @@ class ActivitySession : AppCompatActivity() {
             startActivity(Intent(this, ActivitySearch::class.java).putExtra(ActivitySearch.ExtraId, AccountId))
         }
         findViewById<Button>(R.id.RunScript).setOnClickListener { RunScript() }
+        findViewById<Button>(R.id.SaveScript).setOnClickListener { SaveScript() }
+        findViewById<Button>(R.id.DeleteScript).setOnClickListener { DeleteScript() }
         findViewById<Button>(R.id.SendChat).setOnClickListener { SendChat() }
         findViewById<Button>(R.id.MoveForward).setOnClickListener { Move(0.0, -1.0) }
         findViewById<Button>(R.id.MoveBack).setOnClickListener { Move(0.0, 1.0) }
@@ -63,11 +105,9 @@ class ActivitySession : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Watching = true
-        val Live = SessionRegistry.Current(AccountId)
-        Live?.Listeners?.add(Listener)
+        SessionRegistry.Watch(AccountId, Listener)
         ShowStored()
         Thread({
-            var Tick = 0
             while (Watching) {
                 try {
                     Thread.sleep(800)
@@ -77,11 +117,7 @@ class ActivitySession : AppCompatActivity() {
                 if (!Watching) {
                     break
                 }
-                Tick += 1
                 val Running = SessionRegistry.Current(AccountId)?.Process
-                if (Running != null && Tick % 5 == 0) {
-                    Running.RequestWorld()
-                }
                 val Held = Lease
                 if (Running != null && Held != null) {
                     Running.Live(
@@ -94,8 +130,9 @@ class ActivitySession : AppCompatActivity() {
     }
 
     override fun onStop() {
+        PersistEditor()
         Watching = false
-        SessionRegistry.Current(AccountId)?.Listeners?.remove(Listener)
+        SessionRegistry.Unwatch(AccountId, Listener)
         super.onStop()
     }
 
@@ -162,9 +199,12 @@ class ActivitySession : AppCompatActivity() {
             SaveGameDir = SaveDir,
             PurchasesJson = Purchases,
             ProxyCheckOnly = false,
+            AutoRejoin = findViewById<CheckBox>(R.id.AutoRejoinBox).isChecked && !JoinOnly && !findViewById<CheckBox>(R.id.SandboxBox).isChecked,
         )
-        SessionRegistry.Current(AccountId)?.Listeners?.remove(Listener)
+        AccountVault.RememberLaunch(AccountId, Options.PlaceId, Options.JobId, Options.PrivateLink, Options.Seconds, Options.AutoRejoin)
+        SessionRegistry.Unwatch(AccountId, Listener)
         val Opened = SessionRegistry.Open(this, Secret, Options)
+        SessionRegistry.Watch(AccountId, Listener)
         Opened.Listeners.add(Listener)
         if (SaveDir.isNotEmpty()) {
             synchronized(Opened.Log) {
@@ -175,15 +215,63 @@ class ActivitySession : AppCompatActivity() {
     }
 
     private fun RunScript() {
+        PersistEditor()
         val Source = findViewById<EditText>(R.id.ScriptField).text.toString()
-        getSharedPreferences("Scripts", MODE_PRIVATE).edit().putString(AccountId, Source).apply()
-        val Running = SessionRegistry.Current(AccountId)?.Process
-        if (Running == null) {
-            Toast.makeText(this, "Join first, then run the script in that client", Toast.LENGTH_SHORT).show()
-            return
+        val Result = SessionRegistry.SubmitScript(AccountId, Source)
+        if (Result != "sent" && Result != "queued") {
+            Toast.makeText(this, Result, Toast.LENGTH_LONG).show()
         }
-        Running.Execute(Source)
-        Append("sent execute (${Source.length} bytes)")
+        ShowStored()
+    }
+
+    private fun SaveScript() {
+        val Name = findViewById<EditText>(R.id.ScriptName).text.toString().trim().ifBlank { "Script" }
+        val Source = findViewById<EditText>(R.id.ScriptField).text.toString()
+        val Autoexec = findViewById<CheckBox>(R.id.AutoexecBox).isChecked
+        val Existing = OpenScriptId ?: ScriptStore.List().firstOrNull { Record -> Record.Name == Name }?.Id
+        val Saved = ScriptStore.Save(Existing, Name, Source, Autoexec)
+        OpenScriptId = Saved.Id
+        FillScripts(Saved.Id)
+        Toast.makeText(this, "Saved ${Saved.Name}", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun DeleteScript() {
+        val Id = OpenScriptId ?: return
+        ScriptStore.Delete(Id)
+        OpenScriptId = null
+        FillScripts(null)
+    }
+
+    private fun PersistEditor() {
+        val Source = findViewById<EditText>(R.id.ScriptField).text?.toString() ?: return
+        val Open = OpenScriptId
+        if (Open != null) {
+            val Name = findViewById<EditText>(R.id.ScriptName).text.toString().trim().ifBlank { "Script" }
+            val Autoexec = findViewById<CheckBox>(R.id.AutoexecBox).isChecked
+            ScriptStore.Save(Open, Name, Source, Autoexec)
+        }
+        ScriptStore.Save(ScriptStore.DraftId, "Draft", Source, false)
+    }
+
+    private fun FillScripts(SelectId: String?) {
+        val Rows = ScriptStore.List()
+        ScriptIds.clear()
+        ScriptIds.add("")
+        val Labels = ArrayList<String>()
+        Labels.add("Saved scripts")
+        var Select = 0
+        for (Record in Rows) {
+            if (Record.Id == SelectId) {
+                Select = ScriptIds.size
+            }
+            ScriptIds.add(Record.Id)
+            val Mark = if (Record.Autoexec) "autoexec" else "manual"
+            Labels.add("${Record.Name} · $Mark")
+        }
+        LoadingPicker = true
+        findViewById<Spinner>(R.id.ScriptPicker).adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, Labels)
+        findViewById<Spinner>(R.id.ScriptPicker).setSelection(Select)
+        LoadingPicker = false
     }
 
     private fun SendChat() {

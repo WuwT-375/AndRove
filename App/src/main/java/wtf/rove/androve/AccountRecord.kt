@@ -12,6 +12,11 @@ data class AccountRecord(
     val LuaMemoryMib: Int,
     val Physics: Boolean,
     val Lightweight: Boolean,
+    val LastPlaceId: Long = 0L,
+    val LastJobId: String = "",
+    val LastPrivate: String = "",
+    val LastSeconds: Int = 3600,
+    val AutoRejoin: Boolean = true,
 )
 
 data class AccountSecret(
@@ -35,6 +40,11 @@ object AccountJson {
             .put("lua_memory_mib", Record.LuaMemoryMib)
             .put("physics", Record.Physics)
             .put("lightweight", Record.Lightweight)
+            .put("last_place_id", Record.LastPlaceId)
+            .put("last_job_id", Record.LastJobId)
+            .put("last_private", Record.LastPrivate)
+            .put("last_seconds", Record.LastSeconds)
+            .put("auto_rejoin", Record.AutoRejoin)
             .put("proxy", Proxy)
     }
 
@@ -57,6 +67,11 @@ object AccountJson {
             LuaMemoryMib = Object.optInt("lua_memory_mib", 512).coerceIn(8, 512),
             Physics = Object.optBoolean("physics", true),
             Lightweight = Object.optBoolean("lightweight", false),
+            LastPlaceId = Object.optLong("last_place_id", 0L),
+            LastJobId = Object.optString("last_job_id", ""),
+            LastPrivate = Object.optString("last_private", ""),
+            LastSeconds = Object.optInt("last_seconds", 3600).coerceIn(1, 2592000),
+            AutoRejoin = Object.optBoolean("auto_rejoin", true),
         )
     }
 }

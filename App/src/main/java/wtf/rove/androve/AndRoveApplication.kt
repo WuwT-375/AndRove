@@ -6,5 +6,6 @@ class AndRoveApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AccountVault.Open(this)
+        ScriptStore.Open(this)
     }
 }

@@ -168,7 +168,12 @@ class SessionProcess(
 
     fun RequestWorld() {
         Live("world.snapshot", JSONObject())
-        Live("world.map", JSONObject().put("radius", 400))
+        Live("world.map", JSONObject().put("radius", 400).put("max_parts", 2000))
+        Live("world.roster", JSONObject())
+        SubscribeWorld()
+    }
+
+    fun SubscribeWorld() {
         Live("world.subscribe", JSONObject().put("hz", 2).put("seconds", 55))
     }
 

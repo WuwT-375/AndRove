@@ -42,7 +42,9 @@ class ActivityAccounts : AppCompatActivity() {
             val Proxy = if (Record.Proxy.Host.isBlank()) "direct" else "${Record.Proxy.Scheme} ${Record.Proxy.Host}:${Record.Proxy.Port}"
             val Cookie = if (Record.HasCookie) "cookie in keystore" else "no cookie"
             val Who = if (Record.UserName.isBlank()) Record.Label else "${Record.Label} · ${Record.UserName}"
-            "$Who\n$Cookie · $Proxy"
+            val Live = SessionRegistry.Current(Record.Id)
+            val State = if (Live == null) "" else "\nLIVE · ${Live.Summary}"
+            "$Who\n$Cookie · $Proxy$State"
         }
         findViewById<ListView>(R.id.AccountList).adapter = ArrayAdapter(this, R.layout.account_row, Lines)
     }

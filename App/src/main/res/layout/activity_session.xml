@@ -87,6 +87,14 @@
             android:textColor="#F4F1FF" />
 
         <CheckBox
+            android:id="@+id/AutoRejoinBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Rejoin this account if the worker drops (up to 5 times)"
+            android:textColor="#F4F1FF" />
+
+        <CheckBox
             android:id="@+id/SaveGameBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -261,6 +269,28 @@
             android:textColor="#F4F1FF"
             android:textStyle="bold" />
 
+        <Spinner
+            android:id="@+id/ScriptPicker"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <EditText
+            android:id="@+id/ScriptName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Script name"
+            android:inputType="text"
+            android:text="Script"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <CheckBox
+            android:id="@+id/AutoexecBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Auto-run in every joined account when Luau is ready"
+            android:textColor="#F4F1FF" />
+
         <EditText
             android:id="@+id/ScriptField"
             android:layout_width="match_parent"
@@ -272,11 +302,32 @@
             android:textColor="#F4F1FF"
             android:textColorHint="#8E86B0" />
 
-        <Button
-            android:id="@+id/RunScript"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Run in this client" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/SaveScript"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Save" />
+
+            <Button
+                android:id="@+id/DeleteScript"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Delete" />
+
+            <Button
+                android:id="@+id/RunScript"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Run" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/SessionLog"

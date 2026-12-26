@@ -19,4 +19,5 @@ data class LaunchOptions(
     val SaveGameDir: String,
     val PurchasesJson: String,
     val ProxyCheckOnly: Boolean,
+    val AutoRejoin: Boolean = true,
 )
