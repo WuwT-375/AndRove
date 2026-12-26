@@ -1,76 +1,32 @@
 # AndRove
 
-Android port of Rove (https://github.com/alexkkork/rove) — alternative Roblox client in Rust + Tauri.
+Android client for the desktop [Rove](https://github.com/alexkkork/rove) worker. Based on Rove by alexkkork — https://github.com/alexkkork/rove
 
-Package name: android.rove
+The app does not reimplement join, replication or Luau. It launches the same `rove-terminal --worker` binary the desktop app copies to `rove-session-worker`, with the same arguments (`terminal/src/backend.rs`, `desktop/src-tauri/src/instances.rs`):
 
-Target: Android 14+ (compatible with older where possible).
+- one process per account
+- `--credential-file` for that account's `.ROBLOSECURITY`
+- `--proxy-file` so `rust-client/src/egress.rs` sends every connection (account HTTPS, game join, CDN, script HTTP, script WebSockets, and the QUIC game socket via SOCKS5 UDP ASSOCIATE) through that account's proxy
+- stdin `{"op":"execute","source":...}` and `{"op":"live","action":"world.snapshot"}` / `world.map`
+- stdout frames `joined`, `telemetry` (including `world_nodes`), `live_reply`, `runtime`, `finished`
 
-## Changes from desktop Rove
+Cookies and proxy passwords are AES-256-GCM under a key that stays in the Android Keystore. They are written to a private handoff file only for the life of the process, then overwritten and deleted.
 
-- macOS Keychain replaced with Android Keystore (via keyring android-native).
-- Persistent data (accounts, vault, settings) stored in app private internal storage.
-- Foreground Service with notification for background operation.
-- In-process execution of client logic (Android restricts external binaries).
-- Full UI and backend preserved where possible.
-- Built via GitHub Actions.
+## Build the worker into the APK
 
-## Build status
-
-Successful Android debug APK built via GitHub Actions.
-
-Latest successful run: https://github.com/WuwT-375/AndRove/actions/runs/51367285820
-
-Artifact: AndRove-apk (~400 MB debug APK)
-
-Note: Full in-process session worker (replacing the desktop sidecar binary) is partially adapted; Keystore falls back to private file storage; Foreground Service scaffolding is present in the generated Android project. The core join/allocation/replication logic from desktop Rove is preserved in the codebase.
-
-## License
-
-Based on Rove by alexkkork. Original license applies (PolyForm Noncommercial + credit).
-
-
-### Stellar env logger
-
-[Download the Windows x64 Player integration](stellar-sandbox/player/downloads/Rove-Stellar-Player-Windows-x64.zip). Extract the ZIP and run `.\rove-stellar.exe` in PowerShell for the logger commands. [Integration guide](stellar-sandbox/player/README.md)
-
-### sunc update
-
-more of the runtime is in rust now. this brings the latest scheduler fixes, script tracking, debug helpers, signals, and replicated property updates. there's also a terminal ui with game search, a luau console, and ram/ping graphs.
-
-sunc compatibility is still being worked on. [test results and known issues](docs/sunc-update.md).
-
-you'll need rust 1.88+, cmake and a c++17 compiler for the official vm. the rust host is the default build:
-
-on windows, use the msvc toolchain and visual studio c++ build tools, then run `.\build-windows.ps1`. [windows setup and commands](docs/windows.md) cover the executable, preview, and private console files.
+The debug APK from Gradle is the UI and the session controller. The native worker is produced by:
 
 ```sh
-cargo build --release --locked --manifest-path rust-client/Cargo.toml --bin rove
-rust-client/target/release/rove run --snapshot tests/fixtures/world_snapshot.json --script examples/hello.luau --json
+export ROVE_SRC=/path/to/alexkkork/rove
+export ANDROID_NDK_HOME=/opt/android-sdk/ndk/26.1.10909125
+export RBX_OPENSSL_DIR=/opt/openssl-android-arm64
+sh Tools/BuildWorker.sh
 ```
 
-that runs a tiny script against a local test world. for the browser preview:
+Then `gradle :App:assembleDebug` again. The binary is packaged as `libandroveworker.so` (Android only extracts and allows execution of `lib*.so` from `nativeLibraryDir`).
 
-```sh
-rust-client/target/release/rove serve --snapshot tests/fixtures/world_snapshot.json
-```
+OpenSSL 3.5 static libs are required because Rove's default transport is `rbx-rtcio`.
 
-`client-core` holds the world and networking, `rust-client/src/rust_host` has the engine and host, `rust-runtime-sys` links the official vm, and `ui` has the preview. `animation-codec` decodes assets directly inside the rust client; [animation loading](docs/animation-loading.md) has a quick test.
+## What was verified here
 
-the old c++ host stays in `runtime` for comparison with `--no-default-features`. it is not compiled by the normal build. some legacy compatibility helpers are still unported; [the migration notes](docs/rust-host.md) list the gaps and the local engine smoke command.
-
-`--lightweight` is optional on live joins. it drops visual/audio asset properties to save ram, so scripts can't read those properties in that mode. this is still a work in progress.
-
-to run the rust tests:
-
-```sh
-cargo test --locked --manifest-path client-core/Cargo.toml --features transport-test
-cargo test --locked --manifest-path rust-client/Cargo.toml -- --test-threads=1
-cargo test --locked --manifest-path rust-runtime-sys/Cargo.toml --test vm_boundary
-```
-
-upstream code and notices are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
-
-for the terminal ui, see [terminal/README.md](terminal/README.md). the optional `decompile` helper needs the separately installed, pinned Tovek backend; its executable isn't included here.
-
-original rove code is licensed under the [Rove License](LICENSE): [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) plus visible credit, copyright (c) 2026 alexkkork. you can use, study, modify and share it for free for noncommercial stuff, as long as you credit it clearly ("Based on Rove by alexkkork - https://github.com/alexkkork/rove") in the product and on its page. selling it, selling access or hosted slots, or making money with it any other way needs a commercial licence: email alex@rove.wtf. versions released before this change keep the licence they came with. third-party code and assets keep their own licenses.
+`cargo test --manifest-path client-core/Cargo.toml --features transport-test --lib` — 337 passed, including world replication and the SOCKS5 UDP relay (`a_relayed_socket_talks_only_to_its_relay_and_ends_with_the_association`, `socks5_udp_header_names_the_game_server_and_payloads_come_back_without_it`).

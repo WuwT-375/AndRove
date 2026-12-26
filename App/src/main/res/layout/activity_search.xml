@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#120F1C"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <EditText
+        android:id="@+id/SearchField"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Game name"
+        android:imeOptions="actionSearch"
+        android:inputType="text"
+        android:textColor="#F4F1FF"
+        android:textColorHint="#8E86B0" />
+
+    <Button
+        android:id="@+id/SearchButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Search Roblox" />
+
+    <ListView
+        android:id="@+id/SearchResults"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="#2A2448"
+        android:dividerHeight="1dp" />
+</LinearLayout>

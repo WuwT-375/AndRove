@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#120F1C"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="AndRove"
+        android:textColor="#F4F1FF"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="12dp"
+        android:text="Based on Rove by alexkkork (PolyForm Noncommercial). Each account keeps its own .ROBLOSECURITY in the Android Keystore and its own proxy. Tap an account to join; long-press to edit. Several accounts can stay in a game at once."
+        android:textColor="#B7AEE0"
+        android:textSize="13sp" />
+
+    <ListView
+        android:id="@+id/AccountList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="#2A2448"
+        android:dividerHeight="1dp" />
+
+    <Button
+        android:id="@+id/AddAccount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="New account" />
+</LinearLayout>

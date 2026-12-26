@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#120F1C"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/SessionTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#F4F1FF"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/PlaceField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Place id"
+            android:inputType="number"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <EditText
+            android:id="@+id/JobField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Server job id (optional)"
+            android:inputType="text"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <EditText
+            android:id="@+id/PrivateField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Private server link (optional)"
+            android:inputType="textUri"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <EditText
+            android:id="@+id/SecondsField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Session seconds (1..2592000)"
+            android:inputType="number"
+            android:text="3600"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <EditText
+            android:id="@+id/AfkFpsField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="AFK frame rate 2..30 (optional)"
+            android:inputType="number"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <CheckBox
+            android:id="@+id/SandboxBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Local sandbox (official Luau, no Roblox connection)"
+            android:textColor="#F4F1FF" />
+
+        <CheckBox
+            android:id="@+id/AfkBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="AFK / minimum streaming radius"
+            android:textColor="#F4F1FF" />
+
+        <CheckBox
+            android:id="@+id/JoinOnlyBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Join only (stay connected, no Luau, almost no world)"
+            android:textColor="#F4F1FF" />
+
+        <CheckBox
+            android:id="@+id/SaveGameBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Save the place to a zip, then leave"
+            android:textColor="#F4F1FF" />
+
+        <EditText
+            android:id="@+id/PurchasesField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:hint="Purchase policy JSON, or leave empty"
+            android:inputType="textMultiLine"
+            android:minLines="2"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/JoinButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Join" />
+
+            <Button
+                android:id="@+id/SearchButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Search" />
+
+            <Button
+                android:id="@+id/LeaveButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Leave" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/WorldSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:textColor="#C8BEF0"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="Move"
+            android:textColor="#F4F1FF"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/MoveForward"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="W" />
+
+            <Button
+                android:id="@+id/MoveLeft"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="A" />
+
+            <Button
+                android:id="@+id/MoveBack"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="S" />
+
+            <Button
+                android:id="@+id/MoveRight"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="D" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/JumpButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Jump" />
+
+            <Button
+                android:id="@+id/StopMove"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Stop" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/WalkField"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Walk to x,y,z or a player name"
+                android:inputType="text"
+                android:textColor="#F4F1FF"
+                android:textColorHint="#8E86B0" />
+
+            <Button
+                android:id="@+id/WalkButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Walk" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="Chat"
+            android:textColor="#F4F1FF"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/ChatField"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Say in chat"
+                android:inputType="text"
+                android:textColor="#F4F1FF"
+                android:textColorHint="#8E86B0" />
+
+            <Button
+                android:id="@+id/SendChat"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Send" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:text="Luau"
+            android:textColor="#F4F1FF"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/ScriptField"
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:fontFamily="monospace"
+            android:gravity="top"
+            android:hint="print(game.PlaceId)"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <Button
+            android:id="@+id/RunScript"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Run in this client" />
+
+        <TextView
+            android:id="@+id/SessionLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="180dp"
+            android:paddingTop="8dp"
+            android:textColor="#E7E2FF"
+            android:textIsSelectable="true"
+            android:textSize="12sp"
+            android:typeface="monospace" />
+    </LinearLayout>
+</ScrollView>
