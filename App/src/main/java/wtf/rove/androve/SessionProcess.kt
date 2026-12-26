@@ -122,9 +122,16 @@ class SessionProcess(
             "route ${Account.Record.Proxy.Scheme}://${Account.Record.Proxy.Host}:${Account.Record.Proxy.Port}"
         }
         OnFrame(JSONObject().put("kind", "notice").put("message", Route))
+        val Data = DataRoot.Ensure(Context)
+        if (Data == null) {
+            OnFrame(JSONObject().put("kind", "error").put("message", "Rove data is not in this install (assets/RoveData/vendor/roblox-player-scripts-751). Run Tools/CopyData.sh and rebuild the APK. The worker will not sign in without it."))
+        }
         val Builder = ProcessBuilder(Command)
         Builder.environment()["ROVE_TOLERATE_UNKNOWN_SETS"] = "1"
         Builder.environment()["ROVE_PROXY_ALLOW_PRIVATE"] = "1"
+        if (Data != null) {
+            Builder.environment()["ROVE_DATA_ROOT"] = Data.absolutePath
+        }
         Builder.redirectErrorStream(false)
         val Started = Builder.start()
         Process = Started

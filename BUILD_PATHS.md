@@ -95,7 +95,9 @@ sh Tools/BuildWorker.sh
 1. `python3 Tools/PatchWorker.py "$ROVE_SRC"` — upstream `rust-runtime-sys/build.rs` panics on Android, and `rust-client/src/host_io.rs` does not return a clipboard command on Android. The patch adds those two arms only. A tree that already has `Ok("android")` and the non-linux clipboard arm is left alone.
 2. Writes `$ROVE_SRC/.cargo/config.toml` with the NDK clang linker for `aarch64-linux-android`.
 3. `cargo build --release --locked --manifest-path terminal/Cargo.toml --features embedded-worker --target aarch64-linux-android` inside `$ROVE_SRC`.
-4. Copies `terminal/target/aarch64-linux-android/release/rove-terminal` to `App/src/main/jniLibs/arm64-v8a/libandroveworker.so`.
+4. Copies `vendor/roblox-player-scripts-751` into `App/src/main/assets/RoveData/vendor/roblox-player-scripts-751` (`Tools/CopyData.sh`). Without that tree the worker exits before it reads the cookie: `data_folder_missing`. The app extracts it on launch and sets `ROVE_DATA_ROOT` to the folder that contains `vendor/`.
+
+`Tools/CopyData.sh` can be run alone, then `gradle :App:assembleDebug`, if the worker `.so` is already in place.
 
 Low RAM: the script already sets `CARGO_BUILD_JOBS=1`, `CARGO_PROFILE_RELEASE_OPT_LEVEL=0`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, `CARGO_PROFILE_RELEASE_LTO=off`, `MALLOC_ARENA_MAX=1`. Do not raise jobs.
 

@@ -10,3 +10,4 @@ target/
 .idea/
 *.iml
 .cargo/
+App/src/main/assets/RoveData/

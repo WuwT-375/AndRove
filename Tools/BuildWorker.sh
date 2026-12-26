@@ -6,6 +6,7 @@ set -e
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 ROVE="${ROVE_SRC:-/tmp/rove}"
 python3 "$ROOT/Tools/PatchWorker.py" "$ROVE"
+sh "$ROOT/Tools/CopyData.sh"
 NDK="${ANDROID_NDK_HOME:-/opt/android-sdk/ndk/26.1.10909125}"
 export RBX_OPENSSL_DIR="${RBX_OPENSSL_DIR:-/opt/openssl-android-arm64}"
 export OPENSSL_DIR="$RBX_OPENSSL_DIR"

@@ -329,6 +329,12 @@
                 android:text="Run" />
         </LinearLayout>
 
+        <Button
+            android:id="@+id/CopyLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Copy log" />
+
         <TextView
             android:id="@+id/SessionLog"
             android:layout_width="match_parent"

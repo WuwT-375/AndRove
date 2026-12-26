@@ -100,6 +100,12 @@ class ActivitySession : AppCompatActivity() {
             SimpleLive("input.stop", JSONObject())
         }
         findViewById<Button>(R.id.WalkButton).setOnClickListener { Walk() }
+        findViewById<Button>(R.id.CopyLog).setOnClickListener {
+            val Text = SessionLog.Read(this, AccountId)
+            val Clipboard = getSystemService(ClipboardManager::class.java)
+            Clipboard.setPrimaryClip(ClipData.newPlainText("AndRove", Text))
+            Toast.makeText(this, "Log copied (${Text.length} chars)", Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onStart() {
@@ -377,13 +383,8 @@ class ActivitySession : AppCompatActivity() {
 
     private fun ShowStored() {
         val Live = SessionRegistry.Current(AccountId)
-        findViewById<TextView>(R.id.WorldSummary).text = Live?.Summary.orEmpty()
-        val Text = if (Live == null) {
-            ""
-        } else {
-            synchronized(Live.Log) { Live.Log.toString() }
-        }
-        findViewById<TextView>(R.id.SessionLog).text = Text
+        findViewById<TextView>(R.id.WorldSummary).text = Live?.Summary ?: "No client running. The log below is kept."
+        findViewById<TextView>(R.id.SessionLog).text = SessionLog.Read(this, AccountId)
     }
 
     private fun Append(Text: String) {

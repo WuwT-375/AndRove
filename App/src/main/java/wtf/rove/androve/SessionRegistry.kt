@@ -30,6 +30,7 @@ object SessionRegistry {
         var Ready: Boolean,
         var AutoexecSent: Boolean,
         var WasReady: Boolean,
+        var LastTelemetry: String,
         val Rejoins: Int,
     ) {
         val Label: String get() = Secret.Record.Label
@@ -85,6 +86,7 @@ object SessionRegistry {
             synchronized(Current.Log) {
                 Current.Log.append("worker exit $Code\n")
             }
+            SessionLog.Append(Current.AppContext, Id, "worker exit $Code")
             Clients.remove(Id, Current)
             SessionPresence.Down(AppContext)
             val Gone = JSONObject().put("kind", "notice").put("message", "worker exit $Code")
@@ -109,6 +111,7 @@ object SessionRegistry {
             Ready = false,
             AutoexecSent = false,
             WasReady = false,
+            LastTelemetry = "",
             Rejoins = Rejoins,
         )
         Clients[Id] = Opened
@@ -193,6 +196,9 @@ object SessionRegistry {
             val Report = Frame.optJSONObject("report")
             if (Report != null) {
                 Current.FinishedOk = Report.optBoolean("ok")
+                if (!Report.optBoolean("connect_retryable", true)) {
+                    Current.StopRejoin = true
+                }
                 if (Report.optString("kick_message").isNotEmpty()) {
                     Current.StopRejoin = true
                 }
@@ -206,7 +212,7 @@ object SessionRegistry {
             }
         }
         synchronized(Current.Log) {
-            val Line = FrameLine(Frame)
+            val Line = FrameLine(Current, Frame)
             if (Line.isNotEmpty()) {
                 Current.Log.append(Line)
                 if (!Line.endsWith("\n")) {
@@ -215,6 +221,7 @@ object SessionRegistry {
                 if (Current.Log.length > 24000) {
                     Current.Log.delete(0, Current.Log.length - 18000)
                 }
+                SessionLog.Append(Current.AppContext, Current.Secret.Record.Id, Line)
             }
             val Summary = SummaryOf(Frame)
             if (Summary != null) {
@@ -291,13 +298,30 @@ object SessionRegistry {
             Current.Log.append(Text)
             Current.Log.append('\n')
         }
+        SessionLog.Append(Current.AppContext, Current.Secret.Record.Id, Text)
     }
 
-    private fun FrameLine(Frame: JSONObject): String {
+    private fun FrameLine(Current: Live, Frame: JSONObject): String {
         val Kind = Frame.optString("kind")
         return when (Kind) {
-            "joined" -> "joined place ${Frame.optLong("place_id")} server ${Frame.optString("job_id")} as ${Frame.optString("user_name")}"
-            "telemetry" -> ""
+            "joined" -> Frame.toString(2)
+            "telemetry" -> {
+                val Data = Frame.optJSONObject("data") ?: return ""
+                val Key = listOf(
+                    Data.optString("phase"),
+                    Data.optString("load_stage"),
+                    Data.opt("luau_ready").toString(),
+                    Data.optString("account"),
+                    Data.opt("place_id").toString(),
+                    Data.optString("job_id"),
+                    Data.opt("world_nodes").toString(),
+                ).joinToString("|")
+                if (Key == Current.LastTelemetry) {
+                    return ""
+                }
+                Current.LastTelemetry = Key
+                "telemetry phase=${Data.optString("phase")} load=${Data.optString("load_stage")} luau_ready=${Data.opt("luau_ready")} account=${Data.optString("account")} place=${Data.opt("place_id")} job=${Data.optString("job_id")} world_nodes=${Data.opt("world_nodes")} rtt_ms=${Data.opt("rtt_ms")} rss=${Data.opt("rss_bytes")}"
+            }
             "live_reply" -> {
                 if (!Frame.optBoolean("ok")) {
                     "live ${Frame.optString("error")}"
@@ -321,7 +345,10 @@ object SessionRegistry {
             "job" -> "job ${Frame.opt("reply")}"
             "error" -> "error ${Frame.optString("message")}"
             "notice" -> Frame.optString("message")
-            "finished" -> "finished ${Frame.optJSONObject("report")?.optString("stage") ?: Frame.optJSONObject("report")?.optString("error") ?: "ended"}"
+            "finished" -> {
+                val Report = Frame.optJSONObject("report")
+                if (Report == null) "finished ${Frame}" else "finished\n${Report.toString(2)}"
+            }
             "proxy_check" -> Frame.toString()
             "clipboard" -> "clipboard ${Frame.optString("text")}"
             "save_progress" -> "save ${Frame.opt("progress")}"
