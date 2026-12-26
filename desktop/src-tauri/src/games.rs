@@ -1425,6 +1425,13 @@ mod tests {
     // ---------- public routing ----------
 
     const PUBLIC_GETS: &[&str] = &[
+        "https://games.roblox.com/v1/games?universeIds=1",
+        "https://games.roblox.com/v1/games/votes?universeIds=1",
+        "https://games.roblox.com/v1/games/1/servers/Public",
+        "https://thumbnails.roblox.com/v1/games/icons?universeIds=1",
+        "https://apis.roblox.com/universes/v1/places/1/universe",
+        "https://users.roblox.com/v1/users/1",
+        "https://groups.roblox.com/v1/groups/1",
     ];
 
     #[test]
@@ -1728,10 +1735,6 @@ mod tests {
         assert!(check_create(&info(true, 100, 99, 0), 0).unwrap_err().contains("price changed"));
         // Free limit reached: reuse instead of a duplicate.
         assert!(check_create(&info(true, 0, 1, 1), 0).unwrap_err().contains("existing"));
-    }
-
-    #[test]
-        let body = br#"{"errors":[{"code":30,"message":"You can not have more free private servers on this game.","userFacingMessage":"You can not have more free private servers on this experience."}]}"#;
     }
 
     /// ROVE_LIVE_COOKIE_FILE=<file> ROVE_LIVE_UNIVERSE=<id> cargo test live_ -- --ignored --nocapture
