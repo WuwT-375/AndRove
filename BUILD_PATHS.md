@@ -136,4 +136,3 @@ These are not build inputs. They are created on the device under the app's files
 
 Worker argv (see `SessionProcess.kt`, same flags as `terminal/src/main.rs`): `--worker --seconds --lua-memory-mib` then one of `--offline`, `--private-link`, `--place-id` plus optional `--job-id`, then optional `--credential-file`, `--proxy-file`, `--no-physics`, `--lightweight`, `--afk`, `--afk-fps`, `--join-only`, `--save-game`, `--purchases`. Stdin is one JSON object per line: `{"op":"execute","source":...}`, `{"op":"live","id":N,"action":"world.snapshot","args":{}}`, `{"op":"leave"}`.
 
-No Rove API key is read or sent. Search is `rove-terminal --search`, not the hosted SDK.
