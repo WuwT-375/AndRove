@@ -76,6 +76,38 @@ def Main() -> None:
         print(f"patched {Host}")
     else:
         print(f"clipboard arm already in {Host}")
+    StripMimalloc(Root)
+
+
+def StripMimalloc(Root: pathlib.Path) -> None:
+    """mimalloc's malloc override SIGSEGVs on bionic before main (exit 139)."""
+    MainRs = Root / "terminal" / "src" / "main.rs"
+    Text = MainRs.read_text()
+    Old = '#[cfg(not(feature = "heap-profile"))]\n#[global_allocator]\nstatic ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;'
+    New = '#[cfg(all(not(feature = "heap-profile"), not(target_os = "android")))]\n#[global_allocator]\nstatic ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;'
+    if 'not(target_os = "android")' not in Text.split("ALLOCATOR", 1)[0][-180:]:
+        if Old not in Text:
+            raise SystemExit(f"unexpected allocator in {MainRs}")
+        MainRs.write_text(Text.replace(Old, New, 1))
+        print(f"patched {MainRs}")
+    Cargo = Root / "terminal" / "Cargo.toml"
+    CargoText = Cargo.read_text()
+    Dep = 'mimalloc = { version = "=0.1.52", default-features = false, features = ["override", "v2"] }\n'
+    if Dep in CargoText:
+        Cargo.write_text(CargoText.replace(
+            Dep,
+            '[target.\'cfg(not(target_os = "android"))\'.dependencies]\nmimalloc = { version = "=0.1.52", default-features = false, features = ["override", "v2"] }\n',
+            1,
+        ))
+        print(f"patched {Cargo}")
+    HostCargo = Root / "rust-client" / "Cargo.toml"
+    HostText = HostCargo.read_text()
+    Needle = '"allocator-mimalloc-native", '
+    if Needle in HostText:
+        HostCargo.write_text(HostText.replace(Needle, "", 1))
+        print(f"patched {HostCargo}")
+    else:
+        print("mimalloc override already off")
 
 
 if __name__ == "__main__":
