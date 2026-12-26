@@ -133,7 +133,14 @@ class SessionProcess(
             Builder.environment()["ROVE_DATA_ROOT"] = Data.absolutePath
         }
         Builder.redirectErrorStream(false)
-        val Started = Builder.start()
+        val Started = try {
+            Builder.start()
+        } catch (Error: Exception) {
+            LastError = Error.message ?: "Could not start the Rove client"
+            OnFrame(JSONObject().put("kind", "error").put("message", LastError))
+            OnExit(127)
+            return
+        }
         Process = Started
         Writer = OutputStreamWriter(Started.outputStream, Charsets.UTF_8)
         Thread({

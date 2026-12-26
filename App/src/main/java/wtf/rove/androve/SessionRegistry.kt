@@ -86,7 +86,7 @@ object SessionRegistry {
             synchronized(Current.Log) {
                 Current.Log.append("worker exit $Code\n")
             }
-            SessionLog.Append(Current.AppContext, Id, "worker exit $Code")
+            SessionLog.Append(Current.AppContext, Id, ExitWords(Code))
             Clients.remove(Id, Current)
             SessionPresence.Down(AppContext)
             val Gone = JSONObject().put("kind", "notice").put("message", "worker exit $Code")
@@ -268,6 +268,9 @@ object SessionRegistry {
         if (Current.Rejoins >= 5) {
             return false
         }
+        if (Code > 128 || Code < 0) {
+            return false
+        }
         if (Current.Process.LastError.isNotEmpty() && !Current.Ready) {
             return false
         }
@@ -275,6 +278,23 @@ object SessionRegistry {
             return false
         }
         return Current.Options.PlaceId > 0L || Current.Options.PrivateLink.isNotBlank()
+    }
+
+    private fun ExitWords(Code: Int): String {
+        if (Code == 139) {
+            return "worker killed by SIGSEGV (139). It died before printing anything. Rebuild libandroveworker.so: mimalloc's malloc override crashes on Android."
+        }
+        if (Code > 128) {
+            val Sig = Code - 128
+            val Name = when (Sig) {
+                6 -> "SIGABRT"
+                4 -> "SIGILL"
+                7 -> "SIGBUS"
+                else -> "signal $Sig"
+            }
+            return "worker killed by $Name ($Code)"
+        }
+        return "worker exit $Code"
     }
 
     private fun ScheduleRejoin(Current: Live) {
