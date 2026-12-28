@@ -25,7 +25,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="6dp"
-            android:text="Scripts are not tied to a profile. Save stores the editor under the name you type. Run sends that same text."
+            android:text="Scripts are not tied to a profile. AndRove.Move(x, z) holds WASD like a stick, AndRove.Jump() taps Space, AndRove.Chat(text) sends chat. Each running profile is its own instance."
             android:textColor="#B7AEE0"
             android:textSize="13sp" />
 

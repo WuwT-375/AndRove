@@ -113,6 +113,61 @@
             android:text="Lightweight (drop visual and audio asset properties)"
             android:textColor="#F4F1FF" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp"
+            android:text="Device identity Roblox receives (User-Agent, OsPlatform, OsPlatformName, hardware fingerprint). A new profile starts as this phone. Leave User-Agent empty to use the preset prefix plus Roblox's live version."
+            android:textColor="#B7AEE0"
+            android:textSize="13sp" />
+
+        <Spinner
+            android:id="@+id/DevicePreset"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <EditText
+            android:id="@+id/UserAgent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="User-Agent override (optional)"
+            android:inputType="text"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <EditText
+            android:id="@+id/OsPlatform"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="OsPlatform"
+            android:inputType="text"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <EditText
+            android:id="@+id/OsName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="OsPlatformName"
+            android:inputType="text"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <EditText
+            android:id="@+id/Fingerprint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Device fingerprint (blank = this phone)"
+            android:inputType="text"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <Button
+            android:id="@+id/FillPhone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Fill from this phone" />
+
         <Button
             android:id="@+id/SaveAccount"
             android:layout_width="match_parent"

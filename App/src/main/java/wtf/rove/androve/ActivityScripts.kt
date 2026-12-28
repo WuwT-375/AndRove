@@ -9,6 +9,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ListView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class ActivityScripts : AppCompatActivity() {
@@ -109,9 +110,17 @@ class ActivityScripts : AppCompatActivity() {
             Toast.makeText(this, "Load a saved script first", Toast.LENGTH_SHORT).show()
             return
         }
-        ScriptStore.Delete(Id)
-        OpenId = null
-        FillScripts()
+        val Name = ScriptStore.List().firstOrNull { Record -> Record.Id == Id }?.Name ?: "this script"
+        AlertDialog.Builder(this)
+            .setTitle("Delete script")
+            .setMessage("Delete $Name? This cannot be undone.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                ScriptStore.Delete(Id)
+                OpenId = null
+                FillScripts()
+            }
+            .show()
     }
 
     private fun Run() {

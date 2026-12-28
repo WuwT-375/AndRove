@@ -157,6 +157,54 @@ object SessionRegistry {
         }
     }
 
+    fun StopAll(Context: Context) {
+        for (Id in Clients.keys.toList()) {
+            Leave(Context, Id)
+        }
+    }
+
+    fun LaunchSaved(Context: Context): String {
+        val Notes = ArrayList<String>()
+        for (Record in AccountVault.List()) {
+            if (Clients[Record.Id] != null) {
+                Notes.add("${Record.Label}: already running")
+                continue
+            }
+            val Secret = AccountVault.LoadSecret(Record.Id)
+            if (Secret == null || Secret.Cookie.isBlank()) {
+                Notes.add("${Record.Label}: no cookie")
+                continue
+            }
+            if (Record.LastPlaceId <= 0L && Record.LastPrivate.isBlank()) {
+                Notes.add("${Record.Label}: join it once so the place is remembered")
+                continue
+            }
+            Open(
+                Context,
+                Secret,
+                LaunchOptions(
+                    PlaceId = Record.LastPlaceId,
+                    JobId = Record.LastJobId,
+                    PrivateLink = Record.LastPrivate,
+                    Sandbox = false,
+                    Seconds = Record.LastSeconds,
+                    LuaMemoryMib = Record.LuaMemoryMib,
+                    Physics = Record.Physics,
+                    Lightweight = Record.Lightweight,
+                    Afk = false,
+                    AfkFps = null,
+                    JoinOnly = false,
+                    SaveGameDir = "",
+                    PurchasesJson = "",
+                    ProxyCheckOnly = false,
+                    AutoRejoin = Record.AutoRejoin,
+                ),
+            )
+            Notes.add("${Record.Label}: joining")
+        }
+        return if (Notes.isEmpty()) "No profiles" else Notes.joinToString("\n")
+    }
+
     fun Leave(Context: Context, Id: String) {
         val Current = Clients[Id] ?: return
         Current.UserLeft = true

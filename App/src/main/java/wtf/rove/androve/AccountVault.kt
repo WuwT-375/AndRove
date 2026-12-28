@@ -49,7 +49,7 @@ object AccountVault {
         return AccountSecret(WithPassword, Cookie)
     }
 
-    fun Save(Id: String?, Label: String, CookieRaw: String?, Proxy: ProxyRecord, LuaMemoryMib: Int, Physics: Boolean, Lightweight: Boolean) {
+    fun Save(Id: String?, Label: String, CookieRaw: String?, Proxy: ProxyRecord, LuaMemoryMib: Int, Physics: Boolean, Lightweight: Boolean, Device: DeviceRecord = DeviceRecord()) {
         val Existing = Id?.let { LoadSecret(it) }
         val Cookie = when {
             CookieRaw == null -> Existing?.Cookie ?: ""
@@ -78,6 +78,7 @@ object AccountVault {
             LastPrivate = Existing?.Record?.LastPrivate ?: "",
             LastSeconds = Existing?.Record?.LastSeconds ?: 3600,
             AutoRejoin = Existing?.Record?.AutoRejoin ?: true,
+            Device = Device,
         )
         val Envelope = JSONObject()
             .put("cookie", EncryptField(Cookie))

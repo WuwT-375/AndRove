@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ListView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -24,6 +25,13 @@ class ActivityAccounts : AppCompatActivity() {
         }
         findViewById<Button>(R.id.AddAccount).setOnClickListener {
             startActivity(Intent(this, ActivityAccountEditor::class.java))
+        }
+        findViewById<Button>(R.id.StartAll).setOnClickListener {
+            findViewById<TextView>(R.id.HomeNote).text = SessionRegistry.LaunchSaved(this)
+        }
+        findViewById<Button>(R.id.StopAll).setOnClickListener {
+            SessionRegistry.StopAll(this)
+            findViewById<TextView>(R.id.HomeNote).text = "Stopped every running profile"
         }
         findViewById<ListView>(R.id.AccountList).setOnItemClickListener { _, _, Index, _ ->
             val Record = Rows[Index]

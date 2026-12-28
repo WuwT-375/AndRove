@@ -77,6 +77,100 @@ def Main() -> None:
     else:
         print(f"clipboard arm already in {Host}")
     StripMimalloc(Root)
+    PatchDevice(Root)
+
+
+def PatchDevice(Root: pathlib.Path) -> None:
+    """Let ROVE_USER_AGENT / ROVE_UA_PREFIX / ROVE_OS_PLATFORM / ROVE_OS_NAME
+    fill the strings Roblox already receives. Packet layout stays the same.
+    Unset env keeps the macOS client, so upstream tests still pass.
+    """
+    Agent = Root / "rust-client" / "src" / "roblox_user_agent.rs"
+    Text = Agent.read_text()
+    if "ROVE_USER_AGENT" not in Text:
+        Old = '''pub fn app_user_agent(version: &str) -> String {
+    format!("{PLATFORM_PREFIX}RobloxApp/{version} (GlobalDist; RobloxDirectDownload)")
+}'''
+        New = '''fn identity_env(name: &str, limit: usize) -> Option<String> {
+    let value = std::env::var(name).ok()?;
+    let value = value.trim();
+    if value.is_empty() || value.len() > limit || !value.is_ascii() {
+        return None;
+    }
+    Some(value.to_owned())
+}
+
+/// Channel name for clientsettings (`MacPlayer`, `WindowsPlayer`, `Android`).
+pub fn version_url() -> String {
+    let channel = identity_env("ROVE_VERSION_CHANNEL", 32)
+        .filter(|value| value.chars().all(|c| c.is_ascii_alphanumeric()))
+        .unwrap_or_else(|| "MacPlayer".to_owned());
+    format!("https://clientsettings.roblox.com/v2/client-version/{channel}")
+}
+
+pub fn app_user_agent(version: &str) -> String {
+    if let Some(full) = identity_env("ROVE_USER_AGENT", 240) {
+        return full;
+    }
+    let prefix = identity_env("ROVE_UA_PREFIX", 64).unwrap_or_else(|| PLATFORM_PREFIX.to_owned());
+    format!("{prefix}RobloxApp/{version} (GlobalDist; RobloxDirectDownload)")
+}'''
+        if Old not in Text:
+            raise SystemExit(f"unexpected app_user_agent in {Agent}")
+        Agent.write_text(Text.replace(Old, New, 1))
+        print(f"patched {Agent}")
+    Version = Root / "rust-client" / "src" / "client_version.rs"
+    VersionText = Version.read_text()
+    OldFetch = "fetch_from(roblox_user_agent::VERSION_URL)"
+    NewFetch = "fetch_from(&roblox_user_agent::version_url())"
+    if OldFetch in VersionText:
+        Version.write_text(VersionText.replace(OldFetch, NewFetch, 1))
+        print(f"patched {Version}")
+    Login = Root / "rust-client" / "src" / "login.rs"
+    LoginText = Login.read_text()
+    if "ROVE_OS_PLATFORM" not in LoginText:
+        LoginText = LoginText.replace(
+            '("OsPlatform", Value::String("OSX".to_owned())),\n        ("OsPlatformName", Value::String("MacOS".to_owned())),',
+            '("OsPlatform", Value::String(claimed_os_platform())),\n        ("OsPlatformName", Value::String(claimed_os_name())),',
+            1,
+        )
+        LoginText = LoginText.replace(
+            'packet.extend_from_slice(&encode_string("OSX")?);',
+            'packet.extend_from_slice(&encode_string(&claimed_os_platform())?);',
+            1,
+        )
+        Helper = '''
+fn claimed_identity(name: &str, fallback: &str, limit: usize) -> String {
+    match std::env::var(name) {
+        Ok(value) => {
+            let value = value.trim();
+            if !value.is_empty() && value.len() <= limit && value.is_ascii() {
+                return value.to_owned();
+            }
+        }
+        Err(_) => {}
+    }
+    fallback.to_owned()
+}
+
+fn claimed_os_platform() -> String {
+    claimed_identity("ROVE_OS_PLATFORM", "OSX", 32)
+}
+
+fn claimed_os_name() -> String {
+    claimed_identity("ROVE_OS_NAME", "MacOS", 64)
+}
+
+'''
+        Marker = "fn insert_or_replace("
+        if Marker not in LoginText:
+            raise SystemExit(f"unexpected login.rs in {Login}")
+        LoginText = LoginText.replace(Marker, Helper + Marker, 1)
+        Login.write_text(LoginText)
+        print(f"patched {Login}")
+    else:
+        print("device identity already patched")
+
     PreferDynamicLibc(Root)
     AddCrashReport(Root)
 

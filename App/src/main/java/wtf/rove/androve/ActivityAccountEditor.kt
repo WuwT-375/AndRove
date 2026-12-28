@@ -14,6 +14,8 @@ import org.json.JSONObject
 class ActivityAccountEditor : AppCompatActivity() {
     private var AccountId: String? = null
     private var Probe: SessionProcess? = null
+    private var IgnorePreset = true
+    private val Presets = listOf("phone", "windows", "macos", "custom")
 
     override fun onCreate(Saved: Bundle?) {
         super.onCreate(Saved)
@@ -21,22 +23,48 @@ class ActivityAccountEditor : AppCompatActivity() {
         AccountId = intent.getStringExtra(ExtraId)
         val Schemes = findViewById<Spinner>(R.id.ProxyScheme)
         Schemes.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("socks5", "http"))
-        AccountId?.let { Id ->
-            val Secret = AccountVault.LoadSecret(Id) ?: return@let
-            findViewById<EditText>(R.id.LabelField).setText(Secret.Record.Label)
-            findViewById<EditText>(R.id.ProxyHost).setText(Secret.Record.Proxy.Host)
-            findViewById<EditText>(R.id.ProxyPort).setText(Secret.Record.Proxy.Port.toString())
-            findViewById<EditText>(R.id.ProxyUser).setText(Secret.Record.Proxy.User)
-            findViewById<EditText>(R.id.ProxyPassword).setText(Secret.Record.Proxy.Password)
-            findViewById<EditText>(R.id.LuaMemory).setText(Secret.Record.LuaMemoryMib.toString())
-            findViewById<CheckBox>(R.id.PhysicsBox).isChecked = Secret.Record.Physics
-            findViewById<CheckBox>(R.id.LightweightBox).isChecked = Secret.Record.Lightweight
-            Schemes.setSelection(if (Secret.Record.Proxy.Scheme == "http") 1 else 0)
-            findViewById<EditText>(R.id.CookieField).hint = if (Secret.Record.HasCookie) {
+        val Preset = findViewById<Spinner>(R.id.DevicePreset)
+        Preset.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, Presets)
+        Preset.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(Parent: android.widget.AdapterView<*>?, View: android.view.View?, Index: Int, RowId: Long) {
+                if (IgnorePreset) {
+                    IgnorePreset = false
+                    return
+                }
+                if (Index !in Presets.indices || Presets[Index] == "custom") {
+                    return
+                }
+                ShowDevice(PresetDevice(Presets[Index]))
+            }
+
+            override fun onNothingSelected(Parent: android.widget.AdapterView<*>?) {
+            }
+        }
+        val Existing = AccountId?.let { AccountVault.LoadSecret(it) }
+        if (Existing != null) {
+            findViewById<EditText>(R.id.LabelField).setText(Existing.Record.Label)
+            findViewById<EditText>(R.id.ProxyHost).setText(Existing.Record.Proxy.Host)
+            findViewById<EditText>(R.id.ProxyPort).setText(Existing.Record.Proxy.Port.toString())
+            findViewById<EditText>(R.id.ProxyUser).setText(Existing.Record.Proxy.User)
+            findViewById<EditText>(R.id.ProxyPassword).setText(Existing.Record.Proxy.Password)
+            findViewById<EditText>(R.id.LuaMemory).setText(Existing.Record.LuaMemoryMib.toString())
+            findViewById<CheckBox>(R.id.PhysicsBox).isChecked = Existing.Record.Physics
+            findViewById<CheckBox>(R.id.LightweightBox).isChecked = Existing.Record.Lightweight
+            Schemes.setSelection(if (Existing.Record.Proxy.Scheme == "http") 1 else 0)
+            val Index = Presets.indexOf(Existing.Record.Device.Preset).coerceAtLeast(0)
+            Preset.setSelection(Index)
+            ShowDevice(Existing.Record.Device)
+            findViewById<EditText>(R.id.CookieField).hint = if (Existing.Record.HasCookie) {
                 "Cookie saved in the Keystore. Paste a new one to replace it."
             } else {
                 ".ROBLOSECURITY"
             }
+        } else {
+            ShowDevice(DeviceIdentity.Phone(this))
+        }
+        findViewById<Button>(R.id.FillPhone).setOnClickListener {
+            Preset.setSelection(0)
+            ShowDevice(DeviceIdentity.Phone(this))
         }
         findViewById<Button>(R.id.SaveAccount).setOnClickListener { Save() }
         findViewById<Button>(R.id.DeleteAccount).setOnClickListener {
@@ -44,6 +72,35 @@ class ActivityAccountEditor : AppCompatActivity() {
             finish()
         }
         findViewById<Button>(R.id.TestProxy).setOnClickListener { TestProxy() }
+    }
+
+    private fun PresetDevice(Name: String): DeviceRecord {
+        val Phone = DeviceIdentity.Phone(this)
+        return when (Name) {
+            "windows" -> Phone.copy(Preset = "windows", UserAgent = "", OsPlatform = "Windows", OsName = "Windows")
+            "macos" -> Phone.copy(Preset = "macos", UserAgent = "", OsPlatform = "OSX", OsName = "MacOS")
+            "custom" -> ReadDevice().copy(Preset = "custom")
+            else -> Phone
+        }
+    }
+
+    private fun ShowDevice(Device: DeviceRecord) {
+        findViewById<EditText>(R.id.UserAgent).setText(Device.UserAgent)
+        findViewById<EditText>(R.id.OsPlatform).setText(Device.OsPlatform)
+        findViewById<EditText>(R.id.OsName).setText(Device.OsName)
+        findViewById<EditText>(R.id.Fingerprint).setText(Device.Fingerprint)
+    }
+
+    private fun ReadDevice(): DeviceRecord {
+        val Preset = findViewById<Spinner>(R.id.DevicePreset).selectedItem?.toString() ?: "phone"
+        val Finger = findViewById<EditText>(R.id.Fingerprint).text.toString().trim()
+        return DeviceRecord(
+            Preset = Preset,
+            UserAgent = findViewById<EditText>(R.id.UserAgent).text.toString().trim(),
+            OsPlatform = findViewById<EditText>(R.id.OsPlatform).text.toString().trim(),
+            OsName = findViewById<EditText>(R.id.OsName).text.toString().trim(),
+            Fingerprint = Finger.ifBlank { DeviceIdentity.Phone(this).Fingerprint },
+        )
     }
 
     private fun ReadProxy(): ProxyRecord {
@@ -67,6 +124,7 @@ class ActivityAccountEditor : AppCompatActivity() {
                 LuaMemoryMib = Memory,
                 Physics = findViewById<CheckBox>(R.id.PhysicsBox).isChecked,
                 Lightweight = findViewById<CheckBox>(R.id.LightweightBox).isChecked,
+                Device = ReadDevice(),
             )
             Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
             finish()
@@ -130,6 +188,7 @@ class ActivityAccountEditor : AppCompatActivity() {
                 LuaMemoryMib = Memory,
                 Physics = findViewById<CheckBox>(R.id.PhysicsBox).isChecked,
                 Lightweight = findViewById<CheckBox>(R.id.LightweightBox).isChecked,
+                Device = ReadDevice(),
             )
             if (AccountId == null) {
                 AccountId = AccountVault.List().lastOrNull()?.Id

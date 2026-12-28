@@ -97,7 +97,7 @@ sh Tools/BuildWorker.sh
 3. `cargo build --release --locked --manifest-path terminal/Cargo.toml --features embedded-worker --target aarch64-linux-android` inside `$ROVE_SRC`.
 4. Copies `vendor/roblox-player-scripts-751` into `App/src/main/assets/RoveData/vendor/roblox-player-scripts-751` (`Tools/CopyData.sh`). Without that tree the worker exits before it reads the cookie: `data_folder_missing`. The app extracts it on launch and sets `ROVE_DATA_ROOT` to the folder that contains `vendor/`.
 
-`Tools/PatchWorker.py` also stops the Android worker linking mimalloc's `malloc` override. That override segfaults inside bionic before `main` (process exit 139, no worker log). Rebuild `libandroveworker.so` after pulling this; the already-installed binary will keep dying with 139.
+`Tools/PatchWorker.py` also reads `ROVE_USER_AGENT`, `ROVE_UA_PREFIX`, `ROVE_VERSION_CHANNEL`, `ROVE_OS_PLATFORM` and `ROVE_OS_NAME` into the User-Agent and the login packet's existing `UserAgentStr`, `OsPlatform` and `OsPlatformName` fields (and the ticket packet's platform string). The packet shape does not change. Rebuild `libandroveworker.so` after pulling this or the profile's device fields are ignored. `ROVE_FINGERPRINT` was already read by the worker.
 
 Low RAM: the script already sets `CARGO_BUILD_JOBS=1`, `CARGO_PROFILE_RELEASE_OPT_LEVEL=0`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, `CARGO_PROFILE_RELEASE_LTO=off`, `MALLOC_ARENA_MAX=1`. Do not raise jobs.
 

@@ -17,6 +17,7 @@ data class AccountRecord(
     val LastPrivate: String = "",
     val LastSeconds: Int = 3600,
     val AutoRejoin: Boolean = true,
+    val Device: DeviceRecord = DeviceRecord(),
 )
 
 data class AccountSecret(
@@ -45,6 +46,11 @@ object AccountJson {
             .put("last_private", Record.LastPrivate)
             .put("last_seconds", Record.LastSeconds)
             .put("auto_rejoin", Record.AutoRejoin)
+            .put("device_preset", Record.Device.Preset)
+            .put("user_agent", Record.Device.UserAgent)
+            .put("os_platform", Record.Device.OsPlatform)
+            .put("os_name", Record.Device.OsName)
+            .put("fingerprint", Record.Device.Fingerprint)
             .put("proxy", Proxy)
     }
 
@@ -72,6 +78,17 @@ object AccountJson {
             LastPrivate = Object.optString("last_private", ""),
             LastSeconds = Object.optInt("last_seconds", 3600).coerceIn(1, 2592000),
             AutoRejoin = Object.optBoolean("auto_rejoin", true),
+            Device = if (Object.has("device_preset")) {
+                DeviceRecord(
+                    Preset = Object.optString("device_preset", "phone"),
+                    UserAgent = Object.optString("user_agent", ""),
+                    OsPlatform = Object.optString("os_platform", ""),
+                    OsName = Object.optString("os_name", ""),
+                    Fingerprint = Object.optString("fingerprint", ""),
+                )
+            } else {
+                DeviceRecord(Preset = "macos", OsPlatform = "OSX", OsName = "MacOS")
+            },
         )
     }
 }

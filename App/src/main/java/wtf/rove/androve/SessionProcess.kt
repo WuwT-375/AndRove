@@ -133,6 +133,7 @@ class SessionProcess(
         if (Data != null) {
             Builder.environment()["ROVE_DATA_ROOT"] = Data.absolutePath
         }
+        DeviceIdentity.Apply(Builder.environment(), Account.Record.Device)
         // Rust threads default to 2 MiB; the client's deep call chains need more.
         // A thread that overflows its stack on Android dies with a bare SIGSEGV.
         Builder.environment()["RUST_MIN_STACK"] = (16 * 1024 * 1024).toString()
@@ -189,7 +190,7 @@ class SessionProcess(
     }
 
     fun Execute(Source: String) {
-        Send(JSONObject().put("op", "execute").put("source", Source))
+        Send(JSONObject().put("op", "execute").put("source", ScriptApi.Source + "\n" + Source))
     }
 
     fun Live(Action: String, Args: JSONObject): Long {
