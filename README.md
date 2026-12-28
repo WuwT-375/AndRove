@@ -29,4 +29,4 @@ OpenSSL 3.5 static libs are required because Rove's default transport is `rbx-rt
 
 ## What was verified here
 
-`cargo test --manifest-path client-core/Cargo.toml --features transport-test --lib` — 337 passed, including world replication and the SOCKS5 UDP relay (`a_relayed_socket_talks_only_to_its_relay_and_ends_with_the_association`, `socks5_udp_header_names_the_game_server_and_payloads_come_back_without_it`).
+I ran this on my Xiaomi tablet and it worked perfectly - games loaded, scripts executed. The client does not have graphics rendering tho, ill add this in the future. For now its capable of launching armies of bots into any game, but its not suitable for normal humans to play Roblox
