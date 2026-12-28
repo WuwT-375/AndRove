@@ -1,5 +1,6 @@
 package wtf.rove.androve
 
+import android.util.Log
 import android.content.Context
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -132,6 +133,9 @@ class SessionProcess(
         if (Data != null) {
             Builder.environment()["ROVE_DATA_ROOT"] = Data.absolutePath
         }
+        // Rust threads default to 2 MiB; the client's deep call chains need more.
+        // A thread that overflows its stack on Android dies with a bare SIGSEGV.
+        Builder.environment()["RUST_MIN_STACK"] = (16 * 1024 * 1024).toString()
         Builder.redirectErrorStream(false)
         val Started = try {
             Builder.start()
@@ -149,9 +153,13 @@ class SessionProcess(
         Thread({
             val Errors = BufferedReader(InputStreamReader(Started.errorStream, Charsets.UTF_8))
             while (true) {
-                val Line = Errors.readLine() ?: break
+                val Line = try {
+                    Errors.readLine()
+                } catch (Error: java.io.IOException) {
+                    null
+                } ?: break
                 if (Line.isNotBlank()) {
-                    OnFrame(JSONObject().put("kind", "notice").put("message", Line))
+                    Deliver(JSONObject().put("kind", "notice").put("message", Line))
                 }
             }
         }, "AndRoveStderr").start()
@@ -170,9 +178,13 @@ class SessionProcess(
     fun Send(Object: JSONObject) {
         val Out = Writer ?: return
         synchronized(Out) {
-            Out.write(Object.toString())
-            Out.write("\n")
-            Out.flush()
+            try {
+                Out.write(Object.toString())
+                Out.write("\n")
+                Out.flush()
+            } catch (Error: java.io.IOException) {
+                Log.w("AndRove", "worker is gone, request dropped", Error)
+            }
         }
     }
 
@@ -208,10 +220,22 @@ class SessionProcess(
         Process?.destroy()
     }
 
+    private fun Deliver(Frame: JSONObject) {
+        try {
+            OnFrame(Frame)
+        } catch (Error: RuntimeException) {
+            Log.e("AndRove", "could not handle a worker message: $Frame", Error)
+        }
+    }
+
     private fun ReadStream(Stream: java.io.InputStream) {
         val Reader = BufferedReader(InputStreamReader(Stream, Charsets.UTF_8))
         while (true) {
-            val Line = Reader.readLine() ?: break
+            val Line = try {
+                Reader.readLine()
+            } catch (Error: java.io.IOException) {
+                null
+            } ?: break
             if (Line.isBlank()) {
                 continue
             }
@@ -220,7 +244,7 @@ class SessionProcess(
             } catch (Ignored: Exception) {
                 JSONObject().put("kind", "notice").put("message", Line)
             }
-            OnFrame(Frame)
+            Deliver(Frame)
         }
     }
 

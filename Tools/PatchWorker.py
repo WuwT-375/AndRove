@@ -77,6 +77,47 @@ def Main() -> None:
     else:
         print(f"clipboard arm already in {Host}")
     StripMimalloc(Root)
+    PreferDynamicLibc(Root)
+    AddCrashReport(Root)
+
+
+def AddCrashReport(Root: pathlib.Path) -> None:
+    """Android worker: print a start line and the fault address of a crash."""
+    Source = pathlib.Path(__file__).resolve().with_name("android_crash.rs")
+    (Root / "terminal" / "src" / "android_crash.rs").write_text(Source.read_text())
+    MainRs = Root / "terminal" / "src" / "main.rs"
+    Text = MainRs.read_text()
+    if "mod android_crash;" in Text:
+        print("crash report already in main.rs")
+        return
+    Import = "use backend::{Options, Target};"
+    Start = "fn main() {\n"
+    if Import not in Text or Start not in Text:
+        raise SystemExit(f"unexpected layout in {MainRs}")
+    Text = Text.replace(Import, '#[cfg(target_os = "android")]\nmod android_crash;\n' + Import, 1)
+    Text = Text.replace(Start, Start + '    #[cfg(target_os = "android")]\n    android_crash::install();\n', 1)
+    MainRs.write_text(Text)
+    print(f"patched {MainRs}")
+
+
+def PreferDynamicLibc(Root: pathlib.Path) -> None:
+    """rust-runtime-sys adds the sysroot top dir (libc.a) before the API-level dir (libc.so),
+    so bionic gets linked statically, which crashes the worker before main."""
+    BuildRs = Root / "rust-runtime-sys" / "build.rs"
+    Text = BuildRs.read_text()
+    Old = '                if lib.is_dir() {\n                    println!("cargo:rustc-link-search=native={}", lib.display());'
+    New = ('                let api = lib.join("24");\n'
+           '                if api.is_dir() {\n'
+           '                    println!("cargo:rustc-link-search=native={}", api.display());\n'
+           '                }\n'
+           + Old)
+    if 'lib.join("24")' in Text:
+        print("dynamic libc search already first")
+        return
+    if Old not in Text:
+        raise SystemExit(f"unexpected link-search block in {BuildRs}")
+    BuildRs.write_text(Text.replace(Old, New, 1))
+    print(f"patched {BuildRs}")
 
 
 def StripMimalloc(Root: pathlib.Path) -> None:
@@ -93,13 +134,18 @@ def StripMimalloc(Root: pathlib.Path) -> None:
     Cargo = Root / "terminal" / "Cargo.toml"
     CargoText = Cargo.read_text()
     Dep = 'mimalloc = { version = "=0.1.52", default-features = false, features = ["override", "v2"] }\n'
-    if Dep in CargoText:
-        Cargo.write_text(CargoText.replace(
-            Dep,
-            '[target.\'cfg(not(target_os = "android"))\'.dependencies]\nmimalloc = { version = "=0.1.52", default-features = false, features = ["override", "v2"] }\n',
-            1,
-        ))
+    Wrapped = '[target.\'cfg(not(target_os = "android"))\'.dependencies]\n' + Dep
+    if Dep in CargoText and Wrapped not in CargoText:
+        Cargo.write_text(CargoText.replace(Dep, Wrapped, 1))
         print(f"patched {Cargo}")
+    # The build runs with --locked, so the lock file has to drop the same edge.
+    Lock = Root / "terminal" / "Cargo.lock"
+    Blocks = Lock.read_text().split("[[package]]")
+    for At, Block in enumerate(Blocks):
+        if '\nname = "headless-luau"\n' in Block and ' "mimalloc",\n' in Block:
+            Blocks[At] = Block.replace(' "mimalloc",\n', "", 1)
+            Lock.write_text("[[package]]".join(Blocks))
+            print(f"patched {Lock}")
     HostCargo = Root / "rust-client" / "Cargo.toml"
     HostText = HostCargo.read_text()
     Needle = '"allocator-mimalloc-native", '

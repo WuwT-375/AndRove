@@ -282,7 +282,7 @@ object SessionRegistry {
 
     private fun ExitWords(Code: Int): String {
         if (Code == 139) {
-            return "worker killed by SIGSEGV (139). It died before printing anything. Rebuild libandroveworker.so: mimalloc's malloc override crashes on Android."
+            return "worker killed by SIGSEGV (139). Send the log lines above: a \"rove: crash\" line shows where it died. Without \"rove: worker started\" it died before main."
         }
         if (Code > 128) {
             val Sig = Code - 128
@@ -330,11 +330,11 @@ object SessionRegistry {
                 val Key = listOf(
                     Data.optString("phase"),
                     Data.optString("load_stage"),
-                    Data.opt("luau_ready").toString(),
+                    Data.opt("luau_ready")?.toString().orEmpty(),
                     Data.optString("account"),
-                    Data.opt("place_id").toString(),
+                    Data.opt("place_id")?.toString().orEmpty(),
                     Data.optString("job_id"),
-                    Data.opt("world_nodes").toString(),
+                    Data.opt("world_nodes")?.toString().orEmpty(),
                 ).joinToString("|")
                 if (Key == Current.LastTelemetry) {
                     return ""
