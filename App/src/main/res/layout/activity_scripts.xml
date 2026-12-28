@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#120F1C"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <include layout="@layout/bar_tabs" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Scripts"
+            android:textColor="#F4F1FF"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="6dp"
+            android:text="Scripts are not tied to a profile. Save stores the editor under the name you type. Run sends that same text."
+            android:textColor="#B7AEE0"
+            android:textSize="13sp" />
+
+        <ListView
+            android:id="@+id/ScriptList"
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:divider="#2A2448"
+            android:dividerHeight="1dp" />
+
+        <EditText
+            android:id="@+id/ScriptName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Script name"
+            android:inputType="text"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/SaveScript"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Save" />
+
+            <Button
+                android:id="@+id/RenameScript"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Rename" />
+
+            <Button
+                android:id="@+id/DeleteScript"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Delete" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/AutoexecBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Auto-run on every joined profile when Luau is ready"
+            android:textColor="#F4F1FF" />
+
+        <EditText
+            android:id="@+id/ScriptField"
+            android:layout_width="match_parent"
+            android:layout_height="180dp"
+            android:fontFamily="monospace"
+            android:gravity="top"
+            android:hint="print(game.PlaceId)"
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#8E86B0" />
+
+        <CheckBox
+            android:id="@+id/AllRunning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Run on every joined profile"
+            android:textColor="#F4F1FF" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Or pick profiles"
+            android:textColor="#B7AEE0"
+            android:textSize="13sp" />
+
+        <ListView
+            android:id="@+id/ProfilePick"
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:choiceMode="multipleChoice"
+            android:divider="#2A2448"
+            android:dividerHeight="1dp" />
+
+        <Button
+            android:id="@+id/RunScript"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Run editor" />
+
+        <Button
+            android:id="@+id/CopyScriptLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Copy script log" />
+
+        <TextView
+            android:id="@+id/ScriptLogView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="160dp"
+            android:paddingTop="8dp"
+            android:textColor="#E7E2FF"
+            android:textIsSelectable="true"
+            android:textSize="12sp"
+            android:typeface="monospace" />
+    </LinearLayout>
+</ScrollView>

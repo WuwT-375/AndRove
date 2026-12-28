@@ -72,6 +72,29 @@ object ScriptStore {
         return Record
     }
 
+    fun SaveByName(Name: String, Source: String, Autoexec: Boolean): ScriptRecord {
+        val Existing = List().firstOrNull { Record -> Record.Name == Name }
+        return Save(Existing?.Id, Name, Source, Autoexec)
+    }
+
+    fun Rename(Id: String, Name: String): String? {
+        if (Id == DraftId) {
+            return "Load a saved script first"
+        }
+        val Clean = Name.ifBlank { "Script" }
+        if (List().any { Record -> Record.Id != Id && Record.Name == Clean }) {
+            return "A script named $Clean already exists"
+        }
+        val Next = List().map { Record ->
+            if (Record.Id == Id) Record.copy(Name = Clean, Updated = System.currentTimeMillis()) else Record
+        }
+        if (Next.none { Record -> Record.Id == Id }) {
+            return "That script is no longer saved"
+        }
+        Write(Next)
+        return null
+    }
+
     fun SetAutoexec(Id: String, On: Boolean) {
         val Next = List().map { Record ->
             if (Record.Id == Id) Record.copy(Autoexec = On, Updated = System.currentTimeMillis()) else Record

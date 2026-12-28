@@ -11,6 +11,8 @@
         android:orientation="vertical"
         android:padding="12dp">
 
+        <include layout="@layout/bar_tabs" />
+
         <TextView
             android:id="@+id/SessionTitle"
             android:layout_width="match_parent"
@@ -259,74 +261,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Send" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="8dp"
-            android:text="Luau"
-            android:textColor="#F4F1FF"
-            android:textStyle="bold" />
-
-        <Spinner
-            android:id="@+id/ScriptPicker"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <EditText
-            android:id="@+id/ScriptName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Script name"
-            android:inputType="text"
-            android:text="Script"
-            android:textColor="#F4F1FF"
-            android:textColorHint="#8E86B0" />
-
-        <CheckBox
-            android:id="@+id/AutoexecBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Auto-run in every joined account when Luau is ready"
-            android:textColor="#F4F1FF" />
-
-        <EditText
-            android:id="@+id/ScriptField"
-            android:layout_width="match_parent"
-            android:layout_height="140dp"
-            android:fontFamily="monospace"
-            android:gravity="top"
-            android:hint="print(game.PlaceId)"
-            android:inputType="textMultiLine|textNoSuggestions"
-            android:textColor="#F4F1FF"
-            android:textColorHint="#8E86B0" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/SaveScript"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Save" />
-
-            <Button
-                android:id="@+id/DeleteScript"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Delete" />
-
-            <Button
-                android:id="@+id/RunScript"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Run" />
         </LinearLayout>
 
         <Button

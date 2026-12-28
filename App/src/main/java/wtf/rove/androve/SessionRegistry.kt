@@ -42,6 +42,8 @@ object SessionRegistry {
 
     fun Current(Id: String): Live? = Clients[Id]
 
+    fun Running(): List<Live> = Clients.values.toList()
+
     fun Watch(Id: String, Listener: (JSONObject) -> Unit) {
         val Bucket = Watchers.getOrPut(Id) { CopyOnWriteArrayList() }
         if (!Bucket.contains(Listener)) {
@@ -222,6 +224,10 @@ object SessionRegistry {
                     Current.Log.delete(0, Current.Log.length - 18000)
                 }
                 SessionLog.Append(Current.AppContext, Current.Secret.Record.Id, Line)
+                val Kind = Frame.optString("kind")
+                if (Kind == "runtime" || Kind == "job" || Kind == "console") {
+                    ScriptLog.Append(Current.AppContext, "${Current.Label}: $Line")
+                }
             }
             val Summary = SummaryOf(Frame)
             if (Summary != null) {
@@ -244,6 +250,7 @@ object SessionRegistry {
                 if (Source.isNotBlank()) {
                     Current.Process.Execute(Source)
                     Append(Current, "autoexec ${Record.Name} (${Source.length} bytes)")
+                    ScriptLog.Append(Current.AppContext, "${Current.Label}: autoexec ${Record.Name}")
                 }
             }
         }
@@ -255,6 +262,7 @@ object SessionRegistry {
         for (Source in Queued) {
             Current.Process.Execute(Source)
             Append(Current, "ran queued script (${Source.length} bytes)")
+            ScriptLog.Append(Current.AppContext, "${Current.Label}: ran queued script (${Source.length} bytes)")
         }
     }
 
@@ -365,6 +373,10 @@ object SessionRegistry {
             "job" -> "job ${Frame.opt("reply")}"
             "error" -> "error ${Frame.optString("message")}"
             "notice" -> Frame.optString("message")
+            "console" -> {
+                val Text = Frame.optString("message").ifEmpty { Frame.optString("text") }.ifEmpty { Frame.optString("line") }
+                if (Text.isEmpty()) "" else "console $Text"
+            }
             "finished" -> {
                 val Report = Frame.optJSONObject("report")
                 if (Report == null) "finished ${Frame}" else "finished\n${Report.toString(2)}"
