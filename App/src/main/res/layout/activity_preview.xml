@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/PreviewRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#120F1C"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <include
+        android:id="@+id/PreviewTabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        layout="@layout/bar_tabs" />
+
+    <LinearLayout
+        android:id="@+id/PreviewChrome"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="предпросмотр"
+            android:textColor="#F4F1FF"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="6dp"
+            android:text="One running profile at a time. Start draws it. Stop hides the picture. The same engine keeps that profile's collisions while the picture is off. The stick and jump on the picture move that account."
+            android:textColor="#B7AEE0"
+            android:textSize="13sp" />
+
+        <Spinner
+            android:id="@+id/ProfilePick"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/StartRender"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Start"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/StopRender"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Stop"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/FullScreen"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Full screen"
+                android:textAllCaps="false" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/CollisionText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="6dp"
+            android:textColor="#C8B8FF"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/Stage"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#07060D">
+
+        <TextView
+            android:id="@+id/StageNote"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="16dp"
+            android:text="Picture is off. Collisions for the selected profile still run."
+            android:textColor="#8E86B0" />
+
+        <Button
+            android:id="@+id/ExitFull"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:text="Exit full screen"
+            android:textAllCaps="false"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

@@ -10,12 +10,25 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="Profiles" />
+        android:text="Profiles"
+        android:textAllCaps="false"
+        android:textSize="12sp" />
 
     <Button
         android:id="@+id/TabScripts"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:text="Scripts" />
+        android:text="Scripts"
+        android:textAllCaps="false"
+        android:textSize="12sp" />
+
+    <Button
+        android:id="@+id/TabPreview"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="предпросмотр"
+        android:textAllCaps="false"
+        android:textSize="12sp" />
 </LinearLayout>

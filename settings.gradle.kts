@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "AndRove"
 include(":App")
+include(":Frozen")
+project(":Frozen").projectDir = file("FrozenEngine/Android/Engine")

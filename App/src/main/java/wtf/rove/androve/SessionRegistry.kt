@@ -90,6 +90,7 @@ object SessionRegistry {
             }
             SessionLog.Append(Current.AppContext, Id, ExitWords(Code))
             Clients.remove(Id, Current)
+            CollisionHost.Released(Id)
             SessionPresence.Down(AppContext)
             val Gone = JSONObject().put("kind", "notice").put("message", "worker exit $Code")
             Dispatch(Id, Listeners, Gone)
@@ -229,6 +230,22 @@ object SessionRegistry {
         return "queued"
     }
 
+    fun ExecuteQuiet(Id: String, Source: String) {
+        val Current = Clients[Id] ?: return
+        if (!Current.Ready || Current.Options.JoinOnly || Source.isBlank()) {
+            return
+        }
+        Current.Process.Execute(Source)
+    }
+
+    fun AskMap(Id: String) {
+        val Current = Clients[Id] ?: return
+        if (!Current.Ready || Current.Options.JoinOnly) {
+            return
+        }
+        Current.Process.Live("world.map", JSONObject().put("radius", 400).put("max_parts", 2000))
+    }
+
     private fun Note(Current: Live, Frame: JSONObject) {
         if (Frame.optString("kind") == "telemetry") {
             val Data = Frame.optJSONObject("data")
@@ -282,6 +299,9 @@ object SessionRegistry {
                 Current.Summary = Summary
             }
         }
+        if (Current.Ready) {
+            CollisionHost.Accept(Current.Secret.Record.Id, Frame)
+        }
     }
 
     private fun OnReady(Current: Live) {
@@ -290,6 +310,7 @@ object SessionRegistry {
         }
         Current.Ready = true
         Current.Process.RequestWorld()
+        CollisionHost.Consider(Current)
         Append(Current, "luau ready — requested world snapshot, map and subscription")
         if (!Current.AutoexecSent) {
             Current.AutoexecSent = true
