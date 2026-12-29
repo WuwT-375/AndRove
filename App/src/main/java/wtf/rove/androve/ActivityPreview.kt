@@ -1,38 +1,66 @@
 package wtf.rove.androve
 
+import android.graphics.SurfaceTexture
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import frozen.engine.Engine
-import frozen.engine.FrozenView
 
 class ActivityPreview : AppCompatActivity() {
     private var Watching = false
     private var UserPick = false
     private var Full = false
-    private var Opening = false
-    private var Picture: FrozenView? = null
     private var ShownIds = ""
-    private var ViewId: String? = null
-    private var ViewTicket: Int = 0
-    private val Slot = CollisionHost.Stroke()
 
     override fun onCreate(Saved: Bundle?) {
         super.onCreate(Saved)
         setContentView(R.layout.activity_preview)
         Tabs.Bind(this)
+        CollisionHost.Density = resources.displayMetrics.density
         findViewById<Button>(R.id.StartRender).setOnClickListener { StartPicture() }
         findViewById<Button>(R.id.StopRender).setOnClickListener { StopPicture() }
         findViewById<Button>(R.id.FullScreen).setOnClickListener { SetFull(!Full) }
         findViewById<Button>(R.id.ExitFull).setOnClickListener { SetFull(false) }
+        val Picture = findViewById<TextureView>(R.id.PictureSurface)
+        Picture.isOpaque = true
+        Picture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(Texture: SurfaceTexture, Width: Int, Height: Int) {
+                CollisionHost.Attach(Surface(Texture), Width, Height)
+            }
+
+            override fun onSurfaceTextureSizeChanged(Texture: SurfaceTexture, Width: Int, Height: Int) {
+                CollisionHost.Resize(Width, Height)
+            }
+
+            override fun onSurfaceTextureDestroyed(Texture: SurfaceTexture): Boolean {
+                CollisionHost.Detach()
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(Texture: SurfaceTexture) {
+            }
+        }
+        Picture.setOnTouchListener { _, Event ->
+            fun Say(Index: Int, Phase: Int) {
+                CollisionHost.Touch(Event.getPointerId(Index), Phase, Event.getX(Index), Event.getY(Index))
+            }
+            when (Event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> Say(Event.actionIndex, 0)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> Say(Event.actionIndex, 2)
+                MotionEvent.ACTION_MOVE -> for (Index in 0 until Event.pointerCount) Say(Index, 1)
+                MotionEvent.ACTION_CANCEL -> for (Index in 0 until Event.pointerCount) Say(Index, 2)
+            }
+            true
+        }
         val Pick = findViewById<Spinner>(R.id.ProfilePick)
         Pick.setOnTouchListener { _, _ ->
             UserPick = true
@@ -49,13 +77,10 @@ class ActivityPreview : AppCompatActivity() {
                     return
                 }
                 val Next = Ids[Index]
-                if (Next == CollisionHost.BoundId) {
-                    return
-                }
-                CollisionHost.Bind(Next)
-                if (CollisionHost.WantsPicture) {
-                    Park()
-                    Open()
+                CollisionHost.Select(Next)
+                if (CollisionHost.WantsPicture && Next != CollisionHost.ShownId) {
+                    CollisionHost.Show(Next)
+                    Paint()
                 }
             }
 
@@ -67,10 +92,9 @@ class ActivityPreview : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Watching = true
+        CollisionHost.Sweep()
         Fill()
-        if (CollisionHost.WantsPicture) {
-            Open()
-        }
+        Paint()
         Thread({
             while (Watching) {
                 try {
@@ -85,14 +109,9 @@ class ActivityPreview : AppCompatActivity() {
                     if (!Watching) {
                         return@runOnUiThread
                     }
+                    CollisionHost.Sweep()
                     Fill()
-                    findViewById<TextView>(R.id.CollisionText).text = CollisionHost.Status
-                    if (Picture != null && !CollisionHost.Holds(ViewId, ViewTicket)) {
-                        Park()
-                    }
-                    if (CollisionHost.WantsPicture && Picture == null && !Opening) {
-                        Open()
-                    }
+                    Paint()
                 }
             }
         }, "AndRovePreview").start()
@@ -100,7 +119,7 @@ class ActivityPreview : AppCompatActivity() {
 
     override fun onStop() {
         Watching = false
-        Park()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onStop()
     }
 
@@ -111,111 +130,22 @@ class ActivityPreview : AppCompatActivity() {
             findViewById<TextView>(R.id.CollisionText).text = "Join a profile first"
             return
         }
-        CollisionHost.Bind(Ids[Index])
-        CollisionHost.WantsPicture = true
-        Open()
+        CollisionHost.Show(Ids[Index])
+        if (CollisionHost.WantsPicture) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        Paint()
     }
 
     private fun StopPicture() {
-        CollisionHost.WantsPicture = false
-        ReleaseKeys()
-        Park()
-    }
-
-    private fun Open() {
-        if (Picture != null || Opening || !CollisionHost.WantsPicture) {
-            return
-        }
-        val Id = CollisionHost.BoundId
-        if (Id == null) {
-            findViewById<TextView>(R.id.CollisionText).text = "Join a profile first"
-            return
-        }
-        val Ticket = CollisionHost.Generation
-        Opening = true
-        CollisionHost.StopHeadless {
-            runOnUiThread {
-                Opening = false
-                if (!Watching || isFinishing || !CollisionHost.WantsPicture || !CollisionHost.Holds(Id, Ticket)) {
-                    CollisionHost.StartHeadless()
-                    return@runOnUiThread
-                }
-                Mount(Id, Ticket)
-            }
-        }
-    }
-
-    private fun Mount(Id: String, Ticket: Int) {
-        if (Picture != null) {
-            return
-        }
-        CollisionHost.PictureLive = true
-        val Stage = findViewById<FrameLayout>(R.id.Stage)
-        lateinit var View: FrozenView
-        View = FrozenView(this) { Core ->
-            try {
-                CollisionHost.Boot(Core, true, Id)
-                View.Post { Next -> Tick(View, Next, Id, Ticket) }
-            } catch (Error: Throwable) {
-                CollisionHost.Status = "Picture failed to start"
-            }
-        }
-        Picture = View
-        ViewId = Id
-        ViewTicket = Ticket
-        Slot.AppliedKey = 0
-        Slot.BodyQuiet = false
-        Slot.SentX = 0f
-        Slot.SentZ = 0f
-        Slot.SentYaw = 999f
-        Slot.SentLeap = false
-        Slot.LastAsk = 0
-        Stage.addView(View, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        findViewById<TextView>(R.id.StageNote).visibility = android.view.View.GONE
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        View.requestFocus()
-    }
-
-    private fun Tick(View: FrozenView, Core: Engine, Id: String, Ticket: Int) {
-        if (Picture !== View || !CollisionHost.Holds(Id, Ticket) || !CollisionHost.WantsPicture) {
-            return
-        }
-        CollisionHost.Pump(Core, true, Slot)
-        CollisionHost.Sense(Core, true, Slot)
-        View.post {
-            if (Picture === View) {
-                View.Post { Next -> Tick(View, Next, Id, Ticket) }
-            }
-        }
-    }
-
-    private fun Park() {
-        val View = Picture
-        if (View == null) {
-            CollisionHost.PictureLive = false
-            if (!Opening) {
-                CollisionHost.StartHeadless()
-            }
-            return
-        }
-        Picture = null
-        ViewId = null
-        CollisionHost.PictureLive = false
-        findViewById<FrameLayout>(R.id.Stage).removeView(View)
-        View.Close()
-        findViewById<TextView>(R.id.StageNote).visibility = android.view.View.VISIBLE
+        CollisionHost.Hide()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (!Opening) {
-            CollisionHost.StartHeadless()
-        }
+        Paint()
     }
 
-    private fun ReleaseKeys() {
-        val Id = CollisionHost.BoundId ?: return
-        SessionRegistry.ExecuteQuiet(
-            Id,
-            "AndRove.Move(0, 0)\nlocal Cam = workspace.CurrentCamera\nif Cam then Cam.CameraType = Enum.CameraType.Custom end\n",
-        )
+    private fun Paint() {
+        findViewById<TextView>(R.id.CollisionText).text = CollisionHost.StatusOf(CollisionHost.BoundId)
+        findViewById<TextView>(R.id.StageNote).visibility = if (CollisionHost.WantsPicture) View.GONE else View.VISIBLE
     }
 
     private fun SetFull(On: Boolean) {
@@ -244,10 +174,10 @@ class ActivityPreview : AppCompatActivity() {
             listOf("No running profile")
         } else {
             Ids.map { Item ->
-                val Record = SessionRegistry.Current(Item)?.Secret?.Record
-                val Name = Record?.Label ?: Item
-                val Head = if (Record?.Lightweight == true) "headless" else "running"
-                "$Name · $Head"
+                val Live = SessionRegistry.Current(Item)
+                val Name = Live?.Secret?.Record?.Label ?: Item
+                val Physics = if (Live?.Options?.Physics == true) "physics" else "no physics"
+                "$Name · $Physics"
             }
         }
         UserPick = false

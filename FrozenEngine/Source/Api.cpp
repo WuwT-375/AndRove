@@ -16,13 +16,15 @@ static FrozenValue FromValue(const Value& V, std::string& Keep) {
     return O;
 }
 
-const char* FrozenVersion(void) { return "Frozen Engine V1.0"; }
-FrozenEngine* FrozenCreate(int M, const FrozenCallbacks* C) {
-    Settings S; S.Kind = Mode(std::clamp(M, 0, 2)); auto* E = new FrozenEngine(S); if (C) E->C = *C; const auto K = E->C; void* U = K.User;
+const char* FrozenVersion(void) { return "Frozen Engine V1.1.0"; }
+static FrozenEngine* Make(int M, bool Blind, const FrozenCallbacks* C) {
+    Settings S; S.Kind = Mode(std::clamp(M, 0, 2)), S.Headless = Blind; auto* E = new FrozenEngine(S); if (C) E->C = *C; const auto K = E->C; void* U = K.User;
     if (K.Send) E->E.OnSend = [=](int P, const uint8_t* D, size_t N) { K.Send(U, P, D, N); }; if (K.Request) E->E.OnRequest = [=](const std::string& N) { K.Request(U, N.c_str()); }; if (K.Print) E->E.OnPrint = [=](const std::string& T, int L) { K.Print(U, T.c_str(), L); };
     if (K.Accept) E->E.OnAccept = [=](int P, const std::string& N, double Id, const std::string& W) { return K.Accept(U, P, N.c_str(), Id, W.c_str()) != 0; }; if (K.Joined) E->E.OnJoined = [=](bool Ok, const std::string& W) { K.Joined(U, Ok, W.c_str()); }; if (K.Keyboard) E->E.OnKeyboard = [=](bool Show, const std::string& T) { K.Keyboard(U, Show, T.c_str()); }; return E;
 }
-void FrozenDestroy(FrozenEngine* E) { delete E; } void FrozenSnapshot(FrozenEngine* E, int W, int H, unsigned char* P) { E->E.Snapshot(W, H, P); } void FrozenStep(FrozenEngine* E, float T) { E->E.Step(T); } int FrozenDraw(FrozenEngine* E, int W, int H, float T, unsigned F) { return E->E.Draw(W, H, T, F); } void FrozenContextLost(FrozenEngine* E) { E->E.ContextLost(); }
+FrozenEngine* FrozenCreate(int M, const FrozenCallbacks* C) { return Make(M, false, C); } FrozenEngine* FrozenCreateHeadless(int M, const FrozenCallbacks* C) { return Make(M, true, C); }
+void FrozenSetHeadless(FrozenEngine* E, int On) { E->E.SetHeadless(On != 0); } int FrozenIsHeadless(FrozenEngine* E) { return E->E.Headless(); } void FrozenAdvance(FrozenEngine* E, float T) { E->E.Advance(T); }
+void FrozenDestroy(FrozenEngine* E) { delete E; } int FrozenSnapshot(FrozenEngine* E, int W, int H, unsigned char* P) { return E->E.Snapshot(W, H, P); } void FrozenStep(FrozenEngine* E, float T) { E->E.Step(T); } int FrozenDraw(FrozenEngine* E, int W, int H, float T, unsigned F) { return E->E.Draw(W, H, T, F); } void FrozenContextLost(FrozenEngine* E) { E->E.ContextLost(); }
 void FrozenQuality(FrozenEngine* E, float S, float B, int Sh, float D) { E->E.Quality(S, B, Sh != 0, D); } void FrozenInterfaceScale(FrozenEngine* E, float S) { E->E.InterfaceScale(S); }
 FrozenObject* FrozenNew(FrozenEngine* E, const char* C, FrozenObject* P) { return Out(E->E.Create(C, In(P)).Get()); } FrozenObject* FrozenService(FrozenEngine* E, const char* N) { return Out(E->E.Service(N)); } FrozenObject* FrozenFind(FrozenObject* O, const char* N, int D) { return Out(In(O)->Find(N, D != 0)); }
 int FrozenChildren(FrozenObject* O, FrozenObject** Buf, int Room) { auto& C = In(O)->Children(); for (int I = 0; I < std::min(Room, (int)C.size()); ++I) Buf[I] = Out(C[I].Get()); return (int)C.size(); } int FrozenSetParent(FrozenObject* O, FrozenObject* P) { return In(O)->SetParent(In(P)); }

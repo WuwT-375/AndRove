@@ -1,5 +1,11 @@
 package wtf.rove.androve
 
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLSurface
+import android.view.Surface
 import frozen.engine.CFrame
 import frozen.engine.Color3
 import frozen.engine.Engine
@@ -8,8 +14,12 @@ import frozen.engine.Node
 import frozen.engine.Vector3
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.ArrayDeque
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -18,10 +28,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * One FrozenEngine for one running profile. The picture is a FrozenView the
- * preview tab opens itself. While that picture is closed the same engine still
- * steps on a background thread and raycasts the replicated map. A second
- * engine is never started.
+ * One FrozenEngine per joined profile that has Physics on (the default).
+ * Each engine is created headless (`Engine(Mode.Offline, true)`) and keeps
+ * stepping on its own thread. Start and Stop only set `Engine.Headless` on
+ * that same object, so the world is not rebuilt and the switch is immediate.
+ * Drawing uses the engine's Draw on that same thread. Only one profile has
+ * Headless = false at a time. Steps take a process-wide lock: the engine's
+ * job pool is shared and must be entered from one thread.
  *
  * Map rows are Rove world.map tuples: x, z, sx, sz, yaw degrees, top, color, flags.
  * Bit 0 is see-through, bit 1 is not solid, bit 2 is a spawn, bit 3 is liquid.
@@ -63,84 +76,421 @@ object CollisionHost {
         var Count: Int = 0
     }
 
+    private class PictureGl {
+        private var Display: EGLDisplay = EGL14.EGL_NO_DISPLAY
+        private var Context: EGLContext = EGL14.EGL_NO_CONTEXT
+        private var Window: EGLSurface = EGL14.EGL_NO_SURFACE
+        var Ready: Boolean = false
+        var Wide: Int = 1
+        var High: Int = 1
+
+        fun Acquire(Target: Surface, Core: Engine): Boolean {
+            if (Ready) {
+                return true
+            }
+            val Found = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            if (Found == EGL14.EGL_NO_DISPLAY) {
+                return false
+            }
+            val Version = IntArray(2)
+            if (!EGL14.eglInitialize(Found, Version, 0, Version, 1)) {
+                return false
+            }
+            val Configs = arrayOfNulls<EGLConfig>(1)
+            val Count = IntArray(1)
+            val Chosen = EGL14.eglChooseConfig(
+                Found,
+                intArrayOf(
+                    EGL14.EGL_RENDERABLE_TYPE, 0x40,
+                    EGL14.EGL_RED_SIZE, 8,
+                    EGL14.EGL_GREEN_SIZE, 8,
+                    EGL14.EGL_BLUE_SIZE, 8,
+                    EGL14.EGL_DEPTH_SIZE, 24,
+                    EGL14.EGL_NONE,
+                ),
+                0,
+                Configs,
+                0,
+                1,
+                Count,
+                0,
+            )
+            val Config = Configs[0]
+            if (!Chosen || Count[0] <= 0 || Config == null) {
+                return false
+            }
+            val Created = EGL14.eglCreateContext(
+                Found,
+                Config,
+                EGL14.EGL_NO_CONTEXT,
+                intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE),
+                0,
+            )
+            val Drawn = EGL14.eglCreateWindowSurface(Found, Config, Target, intArrayOf(EGL14.EGL_NONE), 0)
+            if (Created == EGL14.EGL_NO_CONTEXT || Drawn == EGL14.EGL_NO_SURFACE || !EGL14.eglMakeCurrent(Found, Drawn, Drawn, Created)) {
+                if (Drawn != null && Drawn != EGL14.EGL_NO_SURFACE) {
+                    EGL14.eglDestroySurface(Found, Drawn)
+                }
+                if (Created != null && Created != EGL14.EGL_NO_CONTEXT) {
+                    EGL14.eglDestroyContext(Found, Created)
+                }
+                return false
+            }
+            Display = Found
+            Context = Created
+            Window = Drawn
+            Ready = true
+            Core.ContextLost()
+            return true
+        }
+
+        fun Release() {
+            if (!Ready) {
+                return
+            }
+            EGL14.eglMakeCurrent(Display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            EGL14.eglDestroySurface(Display, Window)
+            EGL14.eglDestroyContext(Display, Context)
+            Display = EGL14.EGL_NO_DISPLAY
+            Context = EGL14.EGL_NO_CONTEXT
+            Window = EGL14.EGL_NO_SURFACE
+            Ready = false
+        }
+
+        fun Swap() {
+            EGL14.eglSwapBuffers(Display, Window)
+        }
+    }
+
+    private class Seat(val Id: String) {
+        val Lock = Object()
+        val Jobs = ArrayDeque<(Engine) -> Unit>()
+        @Volatile var Stop: Boolean = false
+        @Volatile var Closed: Boolean = false
+        @Volatile var Line: String = "Physics starting"
+        val World = Snapshot()
+        val Inbox = ConcurrentLinkedQueue<JSONObject>()
+        val InboxCount = AtomicInteger(0)
+        val Slot = Stroke()
+        val Gl = PictureGl()
+        lateinit var Worker: Thread
+
+        fun Post(Do: (Engine) -> Unit): Boolean {
+            synchronized(Lock) {
+                if (Closed) {
+                    return false
+                }
+                Jobs.addLast(Do)
+                Lock.notifyAll()
+                return true
+            }
+        }
+
+        fun Start() {
+            Worker = Thread({ Run() }, "AndRovePhysics")
+            Worker.start()
+        }
+
+        fun Close() {
+            synchronized(Lock) {
+                Stop = true
+                Lock.notifyAll()
+            }
+            if (::Worker.isInitialized && Thread.currentThread() !== Worker) {
+                try {
+                    Worker.join(4000)
+                } catch (Ignored: InterruptedException) {
+                }
+            }
+        }
+
+        fun NextJob(WaitMs: Long): ((Engine) -> Unit)? {
+            synchronized(Lock) {
+                if (Jobs.isNotEmpty()) {
+                    return Jobs.removeFirst()
+                }
+                if (Stop || Closed) {
+                    Closed = true
+                    return null
+                }
+                if (WaitMs > 0L) {
+                    try {
+                        Lock.wait(WaitMs)
+                    } catch (Ignored: InterruptedException) {
+                        Stop = true
+                    }
+                }
+                if (Jobs.isNotEmpty()) {
+                    return Jobs.removeFirst()
+                }
+                if (Stop) {
+                    Closed = true
+                }
+                return null
+            }
+        }
+
+        fun Run() {
+            val Core = try {
+                synchronized(StepGate) { Engine(Mode.Offline, true) }
+            } catch (Error: Throwable) {
+                Line = "Physics engine failed to start"
+                synchronized(Lock) { Closed = true }
+                return
+            }
+            try {
+                synchronized(StepGate) { Boot(this, Core) }
+                var Last = System.nanoTime()
+                while (true) {
+                    while (true) {
+                        val Job = NextJob(0) ?: break
+                        try {
+                            synchronized(StepGate) { Job(Core) }
+                        } catch (Ignored: Throwable) {
+                        }
+                    }
+                    if (Closed) {
+                        break
+                    }
+                    val Now = System.nanoTime()
+                    val Elapsed = ((Now - Last) / 1e9f).coerceIn(0f, 0.25f)
+                    Last = Now
+                    val Drawing = !Core.Headless && Gl.Ready && SurfaceRef != null
+                    synchronized(StepGate) {
+                        Pump(this, Core, Drawing)
+                        Sense(this, Core, Drawing)
+                        Core.Step(Elapsed)
+                        if (Drawing) {
+                            Gl.Wide = SurfaceWide.coerceAtLeast(1)
+                            Gl.High = SurfaceHigh.coerceAtLeast(1)
+                            if (Core.Draw(Gl.Wide, Gl.High, Elapsed)) {
+                                Gl.Swap()
+                            }
+                        }
+                    }
+                    val Pace = if (Drawing) 16_000_000L else 50_000_000L
+                    var Spare = Pace - (System.nanoTime() - Now)
+                    while (Spare > 1_000_000L && !Closed) {
+                        val Before = System.nanoTime()
+                        val Job = NextJob(Spare / 1_000_000L)
+                        Spare -= System.nanoTime() - Before
+                        if (Job == null) {
+                            if (Closed) {
+                                break
+                            }
+                            continue
+                        }
+                        try {
+                            synchronized(StepGate) { Job(Core) }
+                        } catch (Ignored: Throwable) {
+                        }
+                    }
+                    if (Closed) {
+                        break
+                    }
+                }
+            } catch (Error: Throwable) {
+                Line = "Physics stopped"
+            } finally {
+                try {
+                    synchronized(StepGate) {
+                        if (!Core.Headless) {
+                            Core.Headless = true
+                        }
+                        if (Gl.Ready) {
+                            Core.Draw(Gl.Wide.coerceAtLeast(1), Gl.High.coerceAtLeast(1), 0.016f)
+                            Gl.Release()
+                        }
+                        Core.close()
+                    }
+                } catch (Ignored: Throwable) {
+                }
+                if (GlOwner == Id) {
+                    GlOwner = null
+                }
+                synchronized(Lock) { Closed = true }
+            }
+        }
+    }
+
     private val Gate = Object()
-    private val Queue = ConcurrentLinkedQueue<JSONObject>()
-    private val Queued = AtomicInteger(0)
-    private val World = Snapshot()
+    private val StepGate = Object()
+    private val Seats = ConcurrentHashMap<String, Seat>()
+    private var Bridge: Surface? = null
 
     @Volatile var BoundId: String? = null
         private set
 
-    @Volatile var Generation: Int = 0
+    @Volatile var ShownId: String? = null
         private set
 
     @Volatile var WantsPicture: Boolean = false
+        private set
 
-    @Volatile var PictureLive: Boolean = false
-
-    @Volatile var Status: String = "Collision idle"
-
-    private var Headless: Thread? = null
-    @Volatile private var HeadlessStop: Boolean = false
+    @Volatile private var StatusNote: String = ""
+    @Volatile private var SurfaceRef: Surface? = null
+    @Volatile private var SurfaceWide: Int = 1
+    @Volatile private var SurfaceHigh: Int = 1
+    @Volatile private var GlOwner: String? = null
+    @Volatile var Density: Float = 1f
 
     fun Consider(Current: SessionRegistry.Live) {
-        if (!Current.Ready || Current.Options.JoinOnly) {
+        val Id = Current.Secret.Record.Id
+        if (!Current.Ready || Current.Options.JoinOnly || Current.Options.ProxyCheckOnly || !Current.Options.Physics) {
+            if (!Current.Options.Physics || Current.Options.JoinOnly || Current.Options.ProxyCheckOnly) {
+                Drop(Id)
+            }
             return
         }
-        if (BoundId == null) {
-            Bind(Current.Secret.Record.Id)
+        val Metrics = Current.AppContext.resources.displayMetrics.density
+        if (Metrics > 0f) {
+            Density = Metrics
+        }
+        if (Seats.containsKey(Id)) {
+            return
+        }
+        synchronized(Gate) {
+            if (Seats.containsKey(Id) || !Current.Options.Physics) {
+                return
+            }
+            val Created = Seat(Id)
+            Seats[Id] = Created
+            Created.Start()
         }
     }
 
-    fun Bind(Id: String) {
-        val Restart = synchronized(Gate) {
-            if (BoundId == Id) {
-                return
-            }
-            BoundId = Id
-            Generation++
-            Queue.clear()
-            Queued.set(0)
-            World.Parts = emptyList()
-            World.Key = 0
-            World.Body = null
-            World.Count = 0
-            !PictureLive
+    fun Sweep() {
+        val Ids = HashSet<String>()
+        for (Live in SessionRegistry.Running()) {
+            Ids.add(Live.Secret.Record.Id)
+            Consider(Live)
         }
-        Status = "Collision waiting for the world"
-        SessionRegistry.AskMap(Id)
-        if (Restart) {
-            StopHeadless { StartHeadless() }
+        for (Id in Seats.keys.toList()) {
+            if (Id !in Ids) {
+                Drop(Id)
+            }
         }
     }
 
     fun Released(Id: String) {
-        if (BoundId != Id) {
+        Drop(Id)
+    }
+
+    fun Select(Id: String) {
+        BoundId = Id
+        StatusNote = ""
+    }
+
+    fun Show(Id: String) {
+        val Live = SessionRegistry.Current(Id)
+        if (Live == null || !Live.Ready) {
+            StatusNote = "Join that profile first"
             return
         }
+        if (!Live.Options.Physics) {
+            StatusNote = "Physics is off for this profile, so it has no engine"
+            return
+        }
+        Consider(Live)
+        val Seat = Seats[Id]
+        if (Seat == null) {
+            StatusNote = "Physics engine is not running"
+            return
+        }
+        StatusNote = ""
+        WantsPicture = true
+        BoundId = Id
+        val Previous = GlOwner
+        if (Previous != null && Previous != Id) {
+            val Other = Seats[Previous]
+            if (Other != null) {
+                val Done = CountDownLatch(1)
+                val Accepted = Other.Post { Core ->
+                    GoHeadless(Other, Core, true)
+                    Done.countDown()
+                }
+                if (Accepted) {
+                    try {
+                        Done.await(2, TimeUnit.SECONDS)
+                    } catch (Ignored: InterruptedException) {
+                    }
+                }
+            }
+        }
+        ShownId = Id
+        Seat.Post { Core -> GoPicture(Seat, Core) }
+    }
+
+    fun Hide() {
         WantsPicture = false
-        synchronized(Gate) {
-            if (BoundId != Id) {
-                return
-            }
-            BoundId = null
-            Generation++
-            Queue.clear()
-            Queued.set(0)
+        val Id = ShownId ?: return
+        val Seat = Seats[Id] ?: return
+        Seat.Post { Core -> GoHeadless(Seat, Core, false) }
+    }
+
+    fun Attach(Target: Surface, Wide: Int, High: Int) {
+        Bridge?.release()
+        Bridge = Target
+        SurfaceRef = Target
+        SurfaceWide = Wide.coerceAtLeast(1)
+        SurfaceHigh = High.coerceAtLeast(1)
+        if (!WantsPicture) {
+            return
         }
-        Status = "Profile left — collision stopped"
-        StopHeadless {
-            val Next = SessionRegistry.Running().firstOrNull { Live -> Live.Ready && !Live.Options.JoinOnly }
-            if (Next != null && BoundId == null) {
-                Bind(Next.Secret.Record.Id)
+        val Id = ShownId ?: return
+        val Seat = Seats[Id] ?: return
+        Seat.Post { Core -> GoPicture(Seat, Core) }
+    }
+
+    fun Resize(Wide: Int, High: Int) {
+        SurfaceWide = Wide.coerceAtLeast(1)
+        SurfaceHigh = High.coerceAtLeast(1)
+    }
+
+    fun Detach() {
+        val Owner = GlOwner
+        val Seat = if (Owner == null) null else Seats[Owner]
+        if (Seat != null) {
+            val Done = CountDownLatch(1)
+            val Accepted = Seat.Post { Core ->
+                GoHeadless(Seat, Core, true)
+                Done.countDown()
+            }
+            if (Accepted) {
+                try {
+                    Done.await(3, TimeUnit.SECONDS)
+                } catch (Ignored: InterruptedException) {
+                }
             }
         }
+        SurfaceRef = null
+        Bridge?.release()
+        Bridge = null
+    }
+
+    fun Touch(Pointer: Int, Phase: Int, X: Float, Y: Float) {
+        if (!WantsPicture) {
+            return
+        }
+        val Id = ShownId ?: return
+        val Seat = Seats[Id] ?: return
+        Seat.Post { Core -> Core.Touch(Pointer, Phase, X, Y) }
+    }
+
+    fun StatusOf(Id: String?): String {
+        val Note = StatusNote
+        val Seat = if (Id == null) null else Seats[Id]
+        val Mine = when {
+            Note.isNotEmpty() -> Note
+            Seat != null -> Seat.Line
+            Id == null -> "Pick a running profile"
+            else -> "Physics is off for this profile, so it has no engine"
+        }
+        return "$Mine · physics engines ${Seats.size}"
     }
 
     fun Accept(Id: String, Frame: JSONObject) {
-        if (Id != BoundId) {
-            return
-        }
+        val Seat = Seats[Id] ?: return
         val Kind = Frame.optString("kind")
         val Data = when (Kind) {
             "live_reply" -> if (Frame.optBoolean("ok")) Frame.optJSONObject("data") else null
@@ -150,56 +500,74 @@ object CollisionHost {
         if (Data.optJSONArray("parts") == null && Data.optJSONObject("me") == null) {
             return
         }
-        while (Queued.get() > 12) {
-            if (Queue.poll() != null) {
-                Queued.decrementAndGet()
+        while (Seat.InboxCount.get() > 8) {
+            if (Seat.Inbox.poll() != null) {
+                Seat.InboxCount.decrementAndGet()
             } else {
                 break
             }
         }
-        Queue.add(Data)
-        Queued.incrementAndGet()
+        Seat.Inbox.add(Data)
+        Seat.InboxCount.incrementAndGet()
     }
 
-    fun Holds(Id: String?, Ticket: Int): Boolean {
-        return Id != null && Id == BoundId && Ticket == Generation
-    }
-
-    fun StartHeadless() {
-        synchronized(Gate) {
-            if (PictureLive || Headless != null || BoundId == null) {
-                return
-            }
-            HeadlessStop = false
-            val Ticket = Generation
-            val Id = BoundId
-            Headless = Thread({
-                RunHeadless(Ticket, Id)
-            }, "AndRoveCollision").also { Worker -> Worker.start() }
+    private fun Drop(Id: String) {
+        val Seat = Seats.remove(Id) ?: return
+        if (ShownId == Id) {
+            ShownId = null
+            WantsPicture = false
         }
+        if (BoundId == Id) {
+            BoundId = null
+        }
+        Seat.Close()
     }
 
-    fun StopHeadless(Then: () -> Unit) {
-        val Worker = synchronized(Gate) {
-            HeadlessStop = true
-            val Running = Headless
-            Headless = null
-            Running
-        }
-        if (Worker == null) {
-            Then()
+    private fun GoPicture(Seat: Seat, Core: Engine) {
+        if (ShownId != Seat.Id || !WantsPicture) {
             return
         }
-        Thread({
-            try {
-                Worker.join(8000)
-            } catch (Ignored: InterruptedException) {
+        val Target = SurfaceRef ?: return
+        if (!Seat.Gl.Ready) {
+            if (GlOwner != null && GlOwner != Seat.Id) {
+                return
             }
-            Then()
-        }, "AndRovePreviewJoin").start()
+            if (!Seat.Gl.Acquire(Target, Core)) {
+                Seat.Line = "Picture needs OpenGL ES 3.0"
+                return
+            }
+            GlOwner = Seat.Id
+        }
+        Seat.Gl.Wide = SurfaceWide
+        Seat.Gl.High = SurfaceHigh
+        Core.InterfaceScale(Density)
+        Core.Quality(0.7f, 18f, false, 450f)
+        Core.Controls(true, true)
+        Core.Headless = false
     }
 
-    fun Boot(Core: Engine, Showing: Boolean, Id: String) {
+    private fun GoHeadless(Seat: Seat, Core: Engine, ReleaseGl: Boolean) {
+        val WasDrawing = !Core.Headless
+        Core.Controls(false, false)
+        Core.Headless = true
+        if (WasDrawing) {
+            if (Seat.Gl.Ready) {
+                Core.Draw(Seat.Gl.Wide.coerceAtLeast(1), Seat.Gl.High.coerceAtLeast(1), 0.016f)
+            }
+            SessionRegistry.ExecuteQuiet(
+                Seat.Id,
+                "AndRove.Move(0, 0)\nlocal Cam = workspace.CurrentCamera\nif Cam then Cam.CameraType = Enum.CameraType.Custom end\n",
+            )
+        }
+        if (ReleaseGl && Seat.Gl.Ready) {
+            Seat.Gl.Release()
+            if (GlOwner == Seat.Id) {
+                GlOwner = null
+            }
+        }
+    }
+
+    private fun Boot(Seat: Seat, Core: Engine) {
         Core.OnPrint = { _, _ -> }
         val Light = Core.Service("Lighting")
         if (Light != null) {
@@ -208,27 +576,36 @@ object CollisionHost {
             Light["Brightness"] = 2
             Light["ClockTime"] = 14
         }
-        if (Showing) {
-            Core.Quality(0.7f, 18f, false, 450f)
-            Core.Controls(true, true)
-        } else {
-            Core.Controls(false, false)
-        }
-        val Record = SessionRegistry.Current(Id)?.Secret?.Record
+        Core.Controls(false, false)
+        val Record = SessionRegistry.Current(Seat.Id)?.Secret?.Record
         val User = if (Record == null || Record.UserId == 0L) 1.0 else Record.UserId.toDouble()
         val Name = Record?.UserName?.ifBlank { null } ?: Record?.Label ?: "Player"
         Core.Join(User, Name)
+        SessionRegistry.AskMap(Seat.Id)
     }
 
-    fun Sense(Core: Engine, Showing: Boolean, Slot: Stroke) {
-        Drain()
-        val Here = World.Body
-        val Id = BoundId
-        if (Here == null || Id == null) {
-            Status = if (Id == null) "Collision idle" else "Collision waiting for the character"
+    private fun Pump(Seat: Seat, Core: Engine, Drawing: Boolean) {
+        Drain(Seat)
+        Apply(Seat, Core)
+        Place(Seat, Core)
+        Quiet(Seat, Core)
+        if (Drawing) {
+            Steer(Seat, Core)
+        }
+        val Now = System.nanoTime()
+        if (Now - Seat.Slot.LastAsk > 3_000_000_000L) {
+            Seat.Slot.LastAsk = Now
+            SessionRegistry.AskMap(Seat.Id)
+        }
+    }
+
+    private fun Sense(Seat: Seat, Core: Engine, Drawing: Boolean) {
+        val Here = Seat.World.Body
+        if (Here == null) {
+            Seat.Line = if (Drawing) "rendering · waiting for the character" else "headless · waiting for the character"
             return
         }
-        Quiet(Core, Slot)
+        Quiet(Seat, Core)
         val From = Vector3(Here.X, Here.Y + 4f, Here.Z)
         val Down = Core.RayCast(From, Vector3(0f, -30f, 0f))
         val Grounded: Boolean
@@ -257,16 +634,16 @@ object CollisionHost {
                 break
             }
         }
-        val ModeWord = if (Showing) "rendering" else "headless"
+        val ModeWord = if (Drawing) "rendering" else "headless"
         val GroundWord = if (Grounded) "grounded ${String.format(Locale.US, "%.1f", Distance)} studs" else "in the air"
-        Status = "$ModeWord · $GroundWord · ${if (Blocked) "blocked" else "clear"} · parts ${World.Count}"
+        Seat.Line = "$ModeWord · $GroundWord · ${if (Blocked) "blocked" else "clear"} · parts ${Seat.World.Count}"
         val Now = System.nanoTime()
-        val Moved = Slot.LastDistance < 0f || abs(Distance - Slot.LastDistance) > 0.4f
-        if (Slot.LastGrounded != Grounded || Slot.LastBlocked != Blocked || Moved || Now - Slot.LastReport > 1_000_000_000L) {
-            Slot.LastGrounded = Grounded
-            Slot.LastBlocked = Blocked
-            Slot.LastDistance = Distance
-            Slot.LastReport = Now
+        val Moved = Seat.Slot.LastDistance < 0f || abs(Distance - Seat.Slot.LastDistance) > 0.4f
+        if (Seat.Slot.LastGrounded != Grounded || Seat.Slot.LastBlocked != Blocked || Moved || Now - Seat.Slot.LastReport > 1_000_000_000L) {
+            Seat.Slot.LastGrounded = Grounded
+            Seat.Slot.LastBlocked = Blocked
+            Seat.Slot.LastDistance = Distance
+            Seat.Slot.LastReport = Now
             val Source = String.format(
                 Locale.US,
                 "local Env = (type(getgenv) == \"function\" and getgenv()) or _G\n" +
@@ -279,126 +656,60 @@ object CollisionHost {
                 Normal.X.toDouble(),
                 Normal.Y.toDouble(),
                 Normal.Z.toDouble(),
-                World.Count,
+                Seat.World.Count,
             )
-            SessionRegistry.ExecuteQuiet(Id, Source)
+            SessionRegistry.ExecuteQuiet(Seat.Id, Source)
         }
     }
 
-    fun Pump(Core: Engine, Showing: Boolean, Slot: Stroke) {
-        Drain()
-        val Id = BoundId ?: return
-        Apply(Core, Slot)
-        Place(Core)
-        Quiet(Core, Slot)
-        if (Showing) {
-            Steer(Core, Id, Slot)
-        }
-        val Now = System.nanoTime()
-        if (Now - Slot.LastAsk > 3_000_000_000L) {
-            Slot.LastAsk = Now
-            SessionRegistry.AskMap(Id)
-        }
-    }
-
-    private fun RunHeadless(Ticket: Int, Id: String?) {
-        if (Id == null) {
-            return
-        }
-        val Core = try {
-            Engine(Mode.Offline)
-        } catch (Error: Throwable) {
-            Status = "Collision engine failed to start"
-            synchronized(Gate) {
-                if (Headless === Thread.currentThread()) {
-                    Headless = null
-                }
-            }
-            return
-        }
-        val Slot = Stroke()
-        try {
-            Boot(Core, false, Id)
-            var Last = System.nanoTime()
-            while (!HeadlessStop && Holds(Id, Ticket)) {
-                val Now = System.nanoTime()
-                val Elapsed = ((Now - Last) / 1e9f).coerceIn(0f, 0.25f)
-                Last = Now
-                Pump(Core, false, Slot)
-                Sense(Core, false, Slot)
-                Core.Step(Elapsed)
-                val Spent = (System.nanoTime() - Now) / 1_000_000
-                val Rest = 50L - Spent
-                if (Rest > 0L) {
-                    Thread.sleep(Rest)
-                }
-            }
-        } catch (Ignored: InterruptedException) {
-        } catch (Error: Throwable) {
-            Status = "Collision stopped"
-        } finally {
-            try {
-                Core.close()
-            } catch (Ignored: Throwable) {
-            }
-            synchronized(Gate) {
-                if (Headless === Thread.currentThread()) {
-                    Headless = null
-                }
-            }
-        }
-    }
-
-    private fun Drain() {
-        synchronized(Gate) {
-            while (true) {
-                val Data = Queue.poll() ?: break
-                Queued.decrementAndGet()
-                val Parts = Data.optJSONArray("parts")
-                if (Parts != null) {
-                    val Rows = ArrayList<Block>(Parts.length())
-                    for (Index in 0 until Parts.length()) {
-                        val Row = Parts.optJSONArray(Index) ?: continue
-                        if (Row.length() < 8) {
-                            continue
-                        }
-                        Rows.add(
-                            Block(
-                                X = Num(Row, 0),
-                                Z = Num(Row, 1),
-                                Sx = Num(Row, 2).coerceAtLeast(0.5f),
-                                Sz = Num(Row, 3).coerceAtLeast(0.5f),
-                                Yaw = Num(Row, 4),
-                                Top = Num(Row, 5),
-                                Rgb = Row.optInt(6, 0xA3A2A5),
-                                Flags = Row.optInt(7, 0),
-                            ),
-                        )
+    private fun Drain(Seat: Seat) {
+        while (true) {
+            val Data = Seat.Inbox.poll() ?: break
+            Seat.InboxCount.decrementAndGet()
+            val Parts = Data.optJSONArray("parts")
+            if (Parts != null) {
+                val Rows = ArrayList<Block>(Parts.length())
+                for (Index in 0 until Parts.length()) {
+                    val Row = Parts.optJSONArray(Index) ?: continue
+                    if (Row.length() < 8) {
+                        continue
                     }
-                    World.Parts = Rows
-                    World.Key = Parts.toString().hashCode()
-                    World.Count = Data.optInt("count", Rows.size)
+                    Rows.add(
+                        Block(
+                            X = Num(Row, 0),
+                            Z = Num(Row, 1),
+                            Sx = Num(Row, 2).coerceAtLeast(0.5f),
+                            Sz = Num(Row, 3).coerceAtLeast(0.5f),
+                            Yaw = Num(Row, 4),
+                            Top = Num(Row, 5),
+                            Rgb = Row.optInt(6, 0xA3A2A5),
+                            Flags = Row.optInt(7, 0),
+                        ),
+                    )
                 }
-                val Me = Data.optJSONObject("me") ?: continue
-                val Pos = Me.optJSONArray("pos") ?: continue
-                if (Pos.length() < 3) {
-                    continue
-                }
-                World.Body = Body(Num(Pos, 0), Num(Pos, 1), Num(Pos, 2), Me.optString("name"))
+                Seat.World.Parts = Rows
+                Seat.World.Key = Parts.toString().hashCode()
+                Seat.World.Count = Data.optInt("count", Rows.size)
             }
+            val Me = Data.optJSONObject("me") ?: continue
+            val Pos = Me.optJSONArray("pos") ?: continue
+            if (Pos.length() < 3) {
+                continue
+            }
+            Seat.World.Body = Body(Num(Pos, 0), Num(Pos, 1), Num(Pos, 2), Me.optString("name"))
         }
     }
 
-    private fun Apply(Core: Engine, Slot: Stroke) {
-        if (World.Key == 0 || World.Key == Slot.AppliedKey) {
+    private fun Apply(Seat: Seat, Core: Engine) {
+        if (Seat.World.Key == 0 || Seat.World.Key == Seat.Slot.AppliedKey) {
             return
         }
-        Slot.AppliedKey = World.Key
+        Seat.Slot.AppliedKey = Seat.World.Key
         val Space = Core.Workspace
         Space.Find("AndRoveMap")?.Destroy()
         val Folder = Space.Add("Folder", "Name" to "AndRoveMap")
         val Thick = 16f
-        for (Row in World.Parts) {
+        for (Row in Seat.World.Parts) {
             val Radians = Math.toRadians((-Row.Yaw).toDouble())
             val Half = Radians / 2.0
             val Frame = CFrame(
@@ -430,14 +741,14 @@ object CollisionHost {
         }
     }
 
-    private fun Place(Core: Engine) {
-        val Here = World.Body ?: return
+    private fun Place(Seat: Seat, Core: Engine) {
+        val Here = Seat.World.Body ?: return
         val Root = RootOf(Core) ?: return
         Root["CFrame"] = CFrame(Vector3(Here.X, Here.Y, Here.Z))
     }
 
-    private fun Quiet(Core: Engine, Slot: Stroke) {
-        if (Slot.BodyQuiet) {
+    private fun Quiet(Seat: Seat, Core: Engine) {
+        if (Seat.Slot.BodyQuiet) {
             return
         }
         val Character = Core.LocalPlayer?.get("Character") as? Node ?: return
@@ -447,10 +758,10 @@ object CollisionHost {
                 Child["CanQuery"] = false
             }
         }
-        Slot.BodyQuiet = true
+        Seat.Slot.BodyQuiet = true
     }
 
-    private fun Steer(Core: Engine, Id: String, Slot: Stroke) {
+    private fun Steer(Seat: Seat, Core: Engine) {
         val Character = Core.LocalPlayer?.get("Character") as? Node ?: return
         val Humanoid = Character.Find("Humanoid") ?: return
         val Way = Humanoid["MoveDirection"] as? Vector3 ?: Vector3()
@@ -473,21 +784,21 @@ object CollisionHost {
             StickZ /= Length
         }
         val Now = System.nanoTime()
-        val SameStick = abs(StickX - Slot.SentX) < 0.08f && abs(StickZ - Slot.SentZ) < 0.08f
-        val SameYaw = abs(Yaw - Slot.SentYaw) < 0.12f
-        val Rising = Leap && !Slot.SentLeap
+        val SameStick = abs(StickX - Seat.Slot.SentX) < 0.08f && abs(StickZ - Seat.Slot.SentZ) < 0.08f
+        val SameYaw = abs(Yaw - Seat.Slot.SentYaw) < 0.12f
+        val Rising = Leap && !Seat.Slot.SentLeap
         if (!Rising && SameStick && SameYaw) {
-            Slot.SentLeap = Leap
+            Seat.Slot.SentLeap = Leap
             return
         }
-        if (!Rising && Now - Slot.LastStick < 90_000_000L) {
+        if (!Rising && Now - Seat.Slot.LastStick < 90_000_000L) {
             return
         }
-        Slot.LastStick = Now
-        Slot.SentX = StickX
-        Slot.SentZ = StickZ
-        Slot.SentYaw = Yaw
-        Slot.SentLeap = Leap
+        Seat.Slot.LastStick = Now
+        Seat.Slot.SentX = StickX
+        Seat.Slot.SentZ = StickZ
+        Seat.Slot.SentYaw = Yaw
+        Seat.Slot.SentLeap = Leap
         val JumpLine = if (Rising) "AndRove.Jump()\n" else ""
         val CameraLine = if (StickX == 0f && StickZ == 0f) {
             "local Cam = workspace.CurrentCamera\nif Cam then Cam.CameraType = Enum.CameraType.Custom end\n"
@@ -508,7 +819,7 @@ object CollisionHost {
             )
         }
         val Source = String.format(Locale.US, "AndRove.Move(%.3f, %.3f)\n%s%s", StickX.toDouble(), StickZ.toDouble(), JumpLine, CameraLine)
-        SessionRegistry.ExecuteQuiet(Id, Source)
+        SessionRegistry.ExecuteQuiet(Seat.Id, Source)
     }
 
     private fun CameraYaw(Core: Engine): Float {

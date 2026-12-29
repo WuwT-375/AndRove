@@ -21,6 +21,21 @@ public:
     struct { int Draws = 0, Triangles = 0, Parts = 0, Pages = 0, Shown = 0, Hidden = 0, Patches = 0, Moving = 0, ShadowDraws = 0; float Prepare = 0, Total = 0; size_t Video = 0; bool Drawn = false; } Stats;
 
     void Reset() { Dead = true; } // Контекст потерян (Android так делает при сворачивании): всё создастся заново
+    bool Alive() const { return !Dead; }
+    void Release(Game& G) { // Вернуть всю видеопамять. Вызывать из потока с тем же контекстом OpenGL
+        std::vector<uint32_t>& Old = G.Ground.Retired;
+        if (!Dead) {
+            glUseProgram(0), glBindVertexArray(0); // Занятую программу OpenGL удалил бы только потом
+            for (size_t I = 0; I + 2 < Old.size(); I += 3) glDeleteVertexArrays(1, &Old[I]), glDeleteBuffers(2, &Old[I + 1]);
+            for (Program* P : {&PartP, &SkinP, &CutP, &DecalP, &PartShadeP, &LandP, &LandShadeP, &WetP, &SkyP, &GuiP, &CopyP}) glDeleteProgram(P->Id);
+            for (auto& S : Shells) if (S.Vao) glDeleteVertexArrays(1, &S.Vao), glDeleteBuffers(1, &S.Vbo), glDeleteBuffers(1, &S.Ibo);
+            for (auto& P : G.Assets.Pictures) if (P->Gpu) glDeleteTextures(1, &P->Gpu);
+            const GLuint Arrays[] = {ShapeVao, EmptyVao, GuiVao}, Buffers[] = {ShapeVbo, ShapeIbo, PageBuf, FlowBuf, FrameBuf, KindBuf, GuiBuf}, Textures[] = {PatternTex, ShadowTex, LampTex, LetterTex, WhiteTex, SceneTex}, Frames[] = {ShadowFbo, SceneFbo};
+            glDeleteVertexArrays(3, Arrays), glDeleteBuffers(7, Buffers), glDeleteTextures(6, Textures), glDeleteFramebuffers(2, Frames), glDeleteRenderbuffers(1, &SceneDepth);
+        }
+        for (auto& P : G.Assets.Pictures) P->Gpu = P->Sent = 0;
+        Old.clear(), Stats = {}, *this = Renderer(*this, 0); std::vector<Page>().swap(Book), std::vector<Spot>().swap(Where), std::vector<Item>().swap(Flow), std::vector<int>().swap(Free), std::vector<uint32_t>().swap(Bits); // Присваивание оставило бы память занятой
+    }
     bool Draw(Game& G, Interface& U, int Width, int Height, float Elapsed = 1 / 60.f, GLuint Target = 0) { // false - кадр такой же, как прошлый, показывать нечего
         auto Clock0 = std::chrono::steady_clock::now(); if (Width <= 0 || Height <= 0) return false;
         if (Dead) Create(G);
@@ -87,7 +102,7 @@ private:
     static GLuint Texture(GLenum Kind, GLint Min, GLint Mag, GLint Wrap) { GLuint T; glGenTextures(1, &T), glBindTexture(Kind, T), glTexParameteri(Kind, GL_TEXTURE_MIN_FILTER, Min), glTexParameteri(Kind, GL_TEXTURE_MAG_FILTER, Mag), glTexParameteri(Kind, GL_TEXTURE_WRAP_S, Wrap), glTexParameteri(Kind, GL_TEXTURE_WRAP_T, Wrap); return T; }
 
     void Create(Game& G) { // Всё, что живёт в видеопамяти. Вызывается и после потери контекста
-        *this = Renderer(*this, 0); using namespace Shaders; Dead = false; G.Physics.Watched = true; for (auto& P : G.Assets.Pictures) P->Gpu = P->Sent = 0; for (auto& M : G.Assets.Models) M->Sent = 0; for (Patch* P : G.Ground.Shown) P->Sent = 0; G.Ground.Clear();
+        *this = Renderer(*this, 0); using namespace Shaders; Dead = false; G.Physics.Watched = true; for (auto& P : G.Assets.Pictures) P->Gpu = P->Sent = 0; for (auto& M : G.Assets.Models) M->Sent = 0; G.Ground.Clear();
         PartP = Build(G, "части", {PartVs}, {Shaders::Light, PartFs}), SkinP = Build(G, "картинки", {PartVs}, {Shaders::Light, PartFs}, "#define TEXTURED\n"), CutP = Build(G, "вырезы", {PartVs}, {Shaders::Light, PartFs}, "#define TEXTURED\n#define CUTOUT\n"), DecalP = Build(G, "наклейки", {DecalVs}, {Shaders::Light, PartFs}, "#define TEXTURED\n"), PartShadeP = Build(G, "тень частей", {PartShadeVs}, {Nothing});
         LandP = Build(G, "рельеф", {LandVs}, {Shaders::Light, LandFs}), LandShadeP = Build(G, "тень рельефа", {LandVs}, {Nothing}, "#define SHADE\n"), WetP = Build(G, "вода", {LandVs}, {Shaders::Light, WetFs}, "#define WET\n"), SkyP = Build(G, "небо", {SkyVs}, {SkyFs}), GuiP = Build(G, "интерфейс", {GuiVs}, {GuiFs}), CopyP = Build(G, "увеличение", {SkyVs}, {CopyFs});
         // Формы: по три уровня для круглых, грани остальных - из оболочек физики
@@ -208,7 +223,7 @@ private:
         return P.Gpu ? P.Gpu : WhiteTex;
     }
     Shell* Loaded(Game& G, int I) { // Модель в видеопамяти: вершина 16 байт
-        if ((int)Shells.size() <= I) Shells.resize(I + 16); Shell& S = Shells[I]; auto& M = *G.Assets.Models[I]; if (!M.Ready) return nullptr; if (S.Version == M.Version) return &S;
+        if ((int)Shells.size() <= I) Shells.resize(I + 16); Shell& S = Shells[I]; auto& M = *G.Assets.Models[I]; if (!M.Ready || M.Data.Empty()) return nullptr; if (S.Version == M.Version) return &S;
         struct Vertex { int16_t P[4]; int8_t N[4]; uint16_t Uv[2]; }; std::vector<Vertex> V; for (auto& X : M.Data.Vertices) { auto T = [](float A) { return int16_t(std::clamp(A, -1.f, 1.f) * 32767); }; auto T8 = [](float A) { return int8_t(std::clamp(A, -1.f, 1.f) * 127); }; V.push_back({{T(X.P.X), T(X.P.Y), T(X.P.Z), 0}, {T8(X.N.X), T8(X.N.Y), T8(X.N.Z), 0}, {Half(X.U), Half(X.V)}}); }
         std::vector<uint32_t> Ix; S.Start.clear(); for (auto& L : M.Data.Levels) S.Start.push_back((int)Ix.size()), Ix.insert(Ix.end(), L.Index.begin(), L.Index.end()); if (!S.Vao) glGenVertexArrays(1, &S.Vao), glGenBuffers(1, &S.Vbo), glGenBuffers(1, &S.Ibo);
         glBindVertexArray(S.Vao), glBindBuffer(GL_ARRAY_BUFFER, S.Vbo), glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(V.size() * 16), V.data(), GL_STATIC_DRAW), glVertexAttribPointer(0, 3, GL_SHORT, GL_TRUE, 16, nullptr), glVertexAttribPointer(1, 3, GL_BYTE, GL_TRUE, 16, (void*)8), glVertexAttribPointer(4, 2, GL_HALF_FLOAT, 0, 16, (void*)12), glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, S.Ibo), glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(Ix.size() * 4), Ix.data(), GL_STATIC_DRAW); for (int A : {0, 1, 2, 3, 4}) glEnableVertexAttribArray(A); glVertexAttribDivisor(2, 1), glVertexAttribDivisor(3, 1); S.Version = M.Version, ModelBytes += V.size() * 16 + Ix.size() * 4; return &S;

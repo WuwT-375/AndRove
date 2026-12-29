@@ -45,6 +45,10 @@ public:
     }
     size_t Bytes() const { size_t S = Mips.size() * (sizeof(Mip) + 48); for (auto& [K, M] : Mips) S += M.Cells ? Small * 3 : 0; for (auto& L : Nodes) for (auto& [K, N] : L) S += N->Mesh.Bytes() + 64; return S; }
     void Clear() { *this = {}; }
+    void Unload() { // Выбросить все сетки, но запомнить их буферы в видеокарте: удалить их сможет только поток рендерера
+        std::vector<uint32_t> Old = std::move(Retired); for (auto& L : Nodes) for (auto& [K, N] : L) if (N->Mesh.Gpu[0]) Old.insert(Old.end(), N->Mesh.Gpu, N->Mesh.Gpu + 3);
+        Clear(), Retired = std::move(Old);
+    }
 
     static constexpr int Levels = 7, Top = Levels - 1; // Самый крупный узел - 8192 единицы
 private:

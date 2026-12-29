@@ -4,7 +4,7 @@ android {
     compileSdk = 35
     buildToolsVersion = "35.0.0"
     ndkVersion = "27.2.12479018"
-    defaultConfig { applicationId = "frozen.sample"; minSdk = 24; targetSdk = 35; versionCode = 1; versionName = "1.0" }
+    defaultConfig { applicationId = "frozen.sample"; minSdk = 24; targetSdk = 35; versionCode = 2; versionName = "1.1.0" }
     sourceSets["main"].assets.srcDir("../../Samples/World")
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

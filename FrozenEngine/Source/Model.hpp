@@ -17,7 +17,9 @@ struct Mesh { // Загруженная модель. Вершины приве�
     bool Empty() const { return Levels.empty(); }
     size_t Bytes() const { size_t S = Vertices.capacity() * sizeof(Vertex); for (auto& L : Levels) S += L.Index.capacity() * 4; for (auto& P : Pictures) S += P.Data.capacity(); return S; }
 
-    static bool Load(const uint8_t* Data, size_t Size, Mesh& Out) { Out = {}; return (Size > 20 && !std::memcmp(Data, "glTF", 4) ? Out.LoadGlb(Data, Size) : Out.LoadObj({(const char*)Data, Size})) && Out.Finish(); }
+    bool Bare = false; // Bare - без картинки: только размер и форма для столкновений
+    void Hollowed() { std::vector<Vertex>().swap(Vertices), std::vector<Level>().swap(Levels), std::vector<Image>().swap(Pictures), Bare = true; } // swap, а не = {}: иначе память останется занятой
+    static bool Load(const uint8_t* Data, size_t Size, Mesh& Out, bool Bare = false) { Out = {}, Out.Bare = Bare; return (Size > 20 && !std::memcmp(Data, "glTF", 4) ? Out.LoadGlb(Data, Size) : Out.LoadObj({(const char*)Data, Size})) && Out.Finish(); }
     bool Finish() { // Нормали, размер, уровни детализации и оболочка
         if (Levels.empty() || Levels[0].Index.empty() || Vertices.empty()) return false;
         Level& L = Levels[0]; for (uint32_t I : L.Index) if (I >= Vertices.size()) return false;
@@ -27,6 +29,7 @@ struct Mesh { // Загруженная модель. Вершины приве�
         std::vector<Vec3> Sum(Vertices.size()); for (size_t I = 0; I + 2 < L.Index.size(); I += 3) { uint32_t A = L.Index[I], B = L.Index[I + 1], C = L.Index[I + 2]; Vec3 N = Cross(Vertices[B].P - Vertices[A].P, Vertices[C].P - Vertices[A].P); Sum[A] += N, Sum[B] += N, Sum[C] += N; }
         for (size_t I = 0; I < Vertices.size(); ++I) { Vertex& V = Vertices[I]; V.N = Dot(V.N, V.N) > .1f ? Normalize(V.N) : Dot(Sum[I], Sum[I]) > 0 ? Normalize(Sum[I]) : Vec3{0, 1, 0}, V.P = (V.P - Mid) * Inv; }
         std::vector<Vec3> Cloud; for (auto& V : Vertices) Cloud.push_back(V.P); Shell = Hull::Wrap(Cloud);
+        if (Bare) { Hollowed(); return true; }
         for (int K = 0; K < 3 && Levels.back().Index.size() > 120; ++K) { Level N = Simplify(Levels.back(), Levels.back().Index.size() / 3 / 4); if (N.Index.size() > Levels.back().Index.size() * 3 / 4) break; Levels.push_back(std::move(N)); } // Каждый следующий уровень вчетверо легче
         return true;
     }
@@ -113,7 +116,7 @@ private:
         auto View = [&](int I, size_t Off, const uint8_t*& P, size_t& Len) { const Json& V = J["bufferViews"][(size_t)I]; if (I < 0 || V.Kind != Json::Object || V["buffer"].Int(0)) return false; size_t From = V["byteOffset"].Int(0) + Off, Whole = V["byteLength"].Int(0); if (Off > Whole || From > Bl || Whole - Off > Bl - From) return false; P = Bin + From, Len = Whole - Off; return true; };
         auto Access = [&](int I) { Span S; const Json& A = J["accessors"][(size_t)I]; if (I < 0 || A.Kind != Json::Object) return S; const std::string& T = A["type"].S; S.Width = T == "SCALAR" ? 1 : T == "VEC2" ? 2 : T == "VEC3" ? 3 : T == "VEC4" ? 4 : 0, S.Type = A["componentType"].Int(0), S.Norm = A["normalized"].N > 0; int B = S.Type == 5126 || S.Type == 5125 ? 4 : S.Type == 5123 || S.Type == 5122 ? 2 : S.Type == 5121 || S.Type == 5120 ? 1 : 0; size_t N = std::max(A["count"].Int(0), 0), Len = 0; int Bv = A["bufferView"].Int(); const uint8_t* P; if (!B || !S.Width || !N || !View(Bv, std::max(A["byteOffset"].Int(0), 0), P, Len)) return S; S.Step = J["bufferViews"][(size_t)Bv]["byteStride"].Int(0); if (!S.Step) S.Step = size_t(B) * S.Width; if ((N - 1) * S.Step + size_t(B) * S.Width > Len) return S; S.P = P, S.Count = N; return S; };
         auto Get = [](const Span& S, size_t I, int K) { const uint8_t* P = S.P + I * S.Step; float V = 0; if (S.Type == 5126) std::memcpy(&V, P + K * 4, 4); else if (S.Type == 5125) { uint32_t U; std::memcpy(&U, P + K * 4, 4); V = (float)U; } else if (S.Type == 5123) { uint16_t U; std::memcpy(&U, P + K * 2, 2); V = S.Norm ? U / 65535.f : U; } else if (S.Type == 5122) { int16_t U; std::memcpy(&U, P + K * 2, 2); V = S.Norm ? U / 32767.f : U; } else if (S.Type == 5121) V = S.Norm ? P[K] / 255.f : P[K]; else V = S.Norm ? (int8_t)P[K] / 127.f : (int8_t)P[K]; return V; };
-        std::vector<int> Picture; for (auto& I : J["images"].Items) { const uint8_t* P; size_t N; Image M; int At = -1; if (View(I["bufferView"].Int(), 0, P, N) && Image::Load(P, N, M)) At = (int)Pictures.size(), Pictures.push_back(std::move(M)); Picture.push_back(At); }
+        std::vector<int> Picture; for (auto& I : J["images"].Items) { const uint8_t* P; size_t N; Image M; int At = -1; if (!Bare && View(I["bufferView"].Int(), 0, P, N) && Image::Load(P, N, M)) At = (int)Pictures.size(), Pictures.push_back(std::move(M)); Picture.push_back(At); }
         struct Grid { Vec3 X{1, 0, 0}, Y{0, 1, 0}, Z{0, 0, 1}, O; Vec3 Turn(Vec3 V) const { return X * V.X + Y * V.Y + Z * V.Z; } }; Level L; int Budget = 100000; 
         auto Walk = [&](auto&& Self, int I, const Grid& Up, int Depth) -> void {
             const Json& N = J["nodes"][(size_t)I]; if (I < 0 || N.Kind != Json::Object || Depth > 64 || --Budget < 0) return; Grid M;

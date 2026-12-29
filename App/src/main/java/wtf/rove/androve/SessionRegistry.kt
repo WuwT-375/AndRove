@@ -300,6 +300,7 @@ object SessionRegistry {
             }
         }
         if (Current.Ready) {
+            CollisionHost.Consider(Current)
             CollisionHost.Accept(Current.Secret.Record.Id, Frame)
         }
     }

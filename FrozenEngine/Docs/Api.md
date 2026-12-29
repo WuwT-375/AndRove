@@ -32,6 +32,37 @@ for (;;) { E.Step(Dt); if (E.Draw(Width, Height, Dt)) SwapBuffers(); } // false 
 
 `Frozen.h` даёт то же самое на чистом C.
 
+## Без картинки (headless)
+
+Физика, столкновения, движение, скрипты, сеть и луч `RayCast` работают как обычно. Не делается ничего для глаз: рисование, тени, свет, сетки рельефа, раскладка интерфейса, шрифты, картинки, камера и кнопки на экране. Сервер (`Mode::Server`) начинает так сам.
+
+| Что | C++ | Kotlin | C |
+|---|---|---|---|
+| Включить сразу | `Settings::Headless` | `Engine(Mode.Offline, true)` | `FrozenCreateHeadless` |
+| Переключить на ходу | `SetHeadless(On)` | `Headless = On` | `FrozenSetHeadless` |
+| Узнать | `Headless()` | `Headless` | `FrozenIsHeadless` |
+| Просчитать время мира сразу | `Advance(Seconds)` | `Advance(Seconds)` | `FrozenAdvance` |
+| Свой цикл с заданным темпом | `Loop(Rate, Each)` | `FrozenHeadless` | - |
+
+```cpp
+Frozen::Settings S; S.Headless = true; Frozen::Engine E(S);
+E.Advance(60);                                       // Минута мира без ожидания
+E.Loop(60, [&](float) { return !Stop; });            // Дальше - в настоящем времени
+```
+
+```kotlin
+val Server = FrozenHeadless(Mode.Server, Rate = 60) { Core -> Core.Run(World); Core.Listen(7777) } // Свой поток, экран не нужен
+Server.Post { println(it.Report()) }                 // Всё остальное - через Post
+Server.close()
+```
+
+- `Draw` и `Snapshot` возвращают `false`, `RenderStepped` не срабатывает.
+- При выключении картинки модели и изображения выбрасываются, при включении движок просит их снова через `OnRequest`. От модели без картинки остаётся форма для столкновений.
+- Видеопамять освобождается при первом `Draw` после переключения: ему нужен поток с контекстом OpenGL. `FrozenView` делает это сам.
+- Без картинки `FrozenView` показывает последний кадр.
+- `FrozenHeadless` не продлевает жизнь приложению: чтобы считать мир в фоне Android, нужен свой foreground service.
+- Сборка `-DFrozenGraphics=OFF` всегда без картинки и не связывается с OpenGL.
+
 ## Своя виртуальная машина Luau
 
 По умолчанию движок создаёт свою. Если в приложении она уже есть, вызовите `E.Bind(L)` до `luaL_sandbox`: в ней появятся `game`, `workspace`, `Instance`, `Vector3`, `task` и остальное.

@@ -31,7 +31,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="6dp"
-            android:text="One running profile at a time. Start draws it. Stop hides the picture. The same engine keeps that profile's collisions while the picture is off. The stick and jump on the picture move that account."
+            android:text="Every joined profile with Physics on (the default) is stepped by its own headless FrozenEngine. Start draws one of them. Stop sets that same engine back to headless without rebuilding the world. The stick and jump on the picture move that account."
             android:textColor="#B7AEE0"
             android:textSize="13sp" />
 
@@ -86,13 +86,19 @@
         android:layout_weight="1"
         android:background="#07060D">
 
+        <TextureView
+            android:id="@+id/PictureSurface"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
         <TextView
             android:id="@+id/StageNote"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:background="#07060D"
             android:gravity="center"
             android:padding="16dp"
-            android:text="Picture is off. Collisions for the selected profile still run."
+            android:text="Rendering is off. Profiles with Physics on keep stepping headless."
             android:textColor="#8E86B0" />
 
         <Button

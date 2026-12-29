@@ -2,9 +2,12 @@ package frozen.engine
 
 internal object Native { // Функции из библиотеки на C++
     init { System.loadLibrary("FrozenEngine") }
-    @JvmStatic external fun Create(Host: Any, Mode: Int): Long
+    @JvmStatic external fun Create(Host: Any, Mode: Int, Headless: Boolean): Long
     @JvmStatic external fun Destroy(P: Long)
     @JvmStatic external fun Step(P: Long, Elapsed: Float)
+    @JvmStatic external fun SetHeadless(P: Long, On: Boolean)
+    @JvmStatic external fun IsHeadless(P: Long): Boolean
+    @JvmStatic external fun Advance(P: Long, Seconds: Float)
     @JvmStatic external fun Draw(P: Long, Width: Int, Height: Int, Elapsed: Float): Boolean
     @JvmStatic external fun ContextLost(P: Long)
     @JvmStatic external fun Quality(P: Long, Scale: Float, Budget: Float, Shadows: Boolean, Distance: Float)
@@ -72,7 +75,7 @@ class Node internal constructor(val Host: Engine, internal val Id: Int) {
 data class Report(val PhysicsMs: Float, val ScriptsMs: Float, val NetworkMs: Float, val TerrainMs: Float, val RenderMs: Float, val StepMs: Float, val WorldBytes: Long, val TerrainBytes: Long, val SurfaceBytes: Long, val ObjectBytes: Long, val ScriptBytes: Long, val NetworkBytes: Long, val ContentBytes: Long, val RenderBytes: Long, val VideoBytes: Long, val Parts: Int, val Awake: Int, val Objects: Int, val Draws: Int, val Triangles: Int, val PartsShown: Int)
 
 /** Движок. Все вызовы - из одного потока: у FrozenView это поток рисования, туда попадают через FrozenView.Post */
-class Engine(val Mode: Mode = frozen.engine.Mode.Offline) : AutoCloseable {
+class Engine(val Mode: Mode = frozen.engine.Mode.Offline, StartHeadless: Boolean = Mode == frozen.engine.Mode.Server) : AutoCloseable {
     internal val Calls = ArrayList<(List<Any?>) -> Unit>()
     var OnRequest: (String) -> Unit = {}                          // Нужен файл: картинка или модель. Ответить - Provide, можно позже
     var OnPrint: (String, Int) -> Unit = { T, L -> println(if (L == 2) "Ошибка: $T" else T) }
@@ -80,7 +83,11 @@ class Engine(val Mode: Mode = frozen.engine.Mode.Offline) : AutoCloseable {
     var OnSend: (Int, ByteArray) -> Unit = { _, _ -> }            // Отправить пакет своим транспортом
     var OnAccept: (Int, String, Double, String) -> Boolean = { _, _, _, _ -> true }
     var OnJoined: (Boolean, String) -> Unit = { _, _ -> }
-    internal var P = Native.Create(this, Mode.ordinal)
+    internal var P = Native.Create(this, Mode.ordinal, StartHeadless)
+
+    /** Без картинки: физика, столкновения, скрипты и сеть работают, а рисование, тени, свет и интерфейс - нет */
+    var Headless: Boolean get() = Native.IsHeadless(P); set(V) = Native.SetHeadless(P, V)
+    fun Advance(Seconds: Float) = Native.Advance(P, Seconds) // Просчитать столько времени мира сразу
 
     val Workspace: Node get() = Service("Workspace")!!
     val LocalPlayer: Node? get() = Wrap(Native.Player(P))

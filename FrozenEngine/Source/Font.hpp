@@ -93,7 +93,9 @@ public:
         for (const char* P : {"/system/fonts/Roboto-Regular.ttf", "/system/fonts/NotoSans-Regular.ttf", "/system/fonts/DroidSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf"}) if (AddFile(P)) break;
         for (const char* P : {"/system/fonts/DroidSansFallback.ttf", "/system/fonts/NotoSansArabic-Regular.ttf"}) AddFile(P);
     }
+    void Free() { std::vector<uint8_t>().swap(Pixels), Known.clear(), ++Version, ++Epoch; } // Атлас появится снова, когда понадобится
     const Letter& Get(uint32_t Code, int Size) {
+        if (Pixels.empty()) Reset();
         uint64_t Key = uint64_t(Code) << 16 | uint32_t(Size); if (auto It = Known.find(Key); It != Known.end()) return It->second;
         Letter L; int G = 0; const Typeface* F = nullptr; for (auto& T : Fonts) if ((G = T->Glyph(Code))) { F = T.get(); break; } if (!F && !Fonts.empty()) F = Fonts[0].get();
         if (F) {

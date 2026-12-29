@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(FrozenEngine VERSION 1.0 LANGUAGES C CXX)
+project(FrozenEngine VERSION 1.1.0 LANGUAGES C CXX)
 
 option(FrozenGraphics "Отрисовка через OpenGL ES 3.0. OFF - сервер без картинки" ON)
 option(FrozenLuau "Встроенные скрипты Luau" ON)
@@ -74,6 +74,9 @@ endif()
 
 if(FrozenTests)
     enable_testing()
+    add_executable(TestHeadless Tests/Headless.cpp) # Проверяет то, что видит приложение: собирается с самой библиотекой
+    target_link_libraries(TestHeadless FrozenEngine)
+    add_test(NAME Headless COMMAND TestHeadless WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     foreach(Name Physics Objects Replication Files)
         add_executable(Test${Name} Tests/${Name}.cpp)
         target_include_directories(Test${Name} PRIVATE Source)

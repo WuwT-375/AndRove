@@ -117,7 +117,7 @@ gradle :App:assembleDebug --no-daemon
 
 `local.properties` is machine-local. Do not commit it.
 
-The app module depends on `:Frozen` (`FrozenEngine/Android/Engine`). That library builds `libFrozenEngine.so` from `FrozenEngine/CMakeLists.txt` (NDK, arm64-v8a, c++_static, no `ndkVersion` pin so NDK 26.1.10909125 is used). The first native configure downloads Luau (FetchContent in `FrozenEngine/CMakeLists.txt`) unless you pass `-DFrozenLuauPath`. The preview tab is the only thing that draws; while it is off, one background `Engine` still steps the selected profile for collisions. Do not start a second engine.
+The app module depends on `:Frozen` (`FrozenEngine/Android/Engine`, engine 1.1.0). That library builds `libFrozenEngine.so` from `FrozenEngine/CMakeLists.txt` (NDK, arm64-v8a, c++_static, no `ndkVersion` pin so NDK 26.1.10909125 is used). The first native configure downloads Luau (FetchContent in `FrozenEngine/CMakeLists.txt`) unless you pass `-DFrozenLuauPath`. Each joined profile with Physics on gets its own `Engine(Mode.Offline, true)` (headless). The preview tab draws only one: Start and Stop set `Engine.Headless` on that same object, they do not create a second engine.
 
 Install:
 

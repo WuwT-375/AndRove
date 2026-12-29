@@ -1,6 +1,6 @@
 #ifndef FROZEN_H
 #define FROZEN_H
-/* Frozen Engine V1.0 - интерфейс на чистом C: для любого языка, который умеет вызывать функции C. Всё - из одного потока, рисование - из потока с контекстом OpenGL ES 3.0 */
+/* Frozen Engine V1.1.0 - интерфейс на чистом C: для любого языка, который умеет вызывать функции C. Всё - из одного потока, рисование - из потока с контекстом OpenGL ES 3.0 */
 #include <stddef.h>
 #include <stdint.h>
 #ifdef _WIN32
@@ -29,10 +29,14 @@ typedef struct {
 
 FrozenApi const char* FrozenVersion(void);
 FrozenApi FrozenEngine* FrozenCreate(int Mode, const FrozenCallbacks* Callbacks);
+FrozenApi FrozenEngine* FrozenCreateHeadless(int Mode, const FrozenCallbacks* Callbacks); /* Без картинки с самого начала. FrozenServer такой и так */
 FrozenApi void FrozenDestroy(FrozenEngine* Engine);
+FrozenApi void FrozenSetHeadless(FrozenEngine* Engine, int On);
+FrozenApi int FrozenIsHeadless(FrozenEngine* Engine);
+FrozenApi void FrozenAdvance(FrozenEngine* Engine, float Seconds); /* Просчитать столько времени мира сразу */
 FrozenApi void FrozenStep(FrozenEngine* Engine, float Elapsed);
 FrozenApi int FrozenDraw(FrozenEngine* Engine, int Width, int Height, float Elapsed, unsigned Target);
-FrozenApi void FrozenSnapshot(FrozenEngine* Engine, int Width, int Height, unsigned char* Rgba); /* Кадр без OpenGL, на процессоре */
+FrozenApi int FrozenSnapshot(FrozenEngine* Engine, int Width, int Height, unsigned char* Rgba); /* Кадр без OpenGL, на процессоре */
 FrozenApi void FrozenContextLost(FrozenEngine* Engine);
 FrozenApi void FrozenQuality(FrozenEngine* Engine, float Scale, float FrameBudget, int Shadows, float Distance);
 FrozenApi void FrozenInterfaceScale(FrozenEngine* Engine, float PixelsPerUnit);

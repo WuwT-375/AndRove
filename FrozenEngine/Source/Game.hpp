@@ -57,7 +57,7 @@ struct Runtime { virtual ~Runtime() = default; virtual void Start(Script&) = 0; 
 
 class Game {
 public:
-    Role Mode; World Physics; Content Assets; Surface Ground; Runtime* Scripts = nullptr; double Clock = 0; float Tick = 1 / 60.f, Rest = 0; bool Closing = false, AutoSpawn = true; float Respawn = 4; // AutoSpawn - создавать персонажей при входе и через Respawn секунд после гибели
+    Role Mode; World Physics; Content Assets; Surface Ground; Runtime* Scripts = nullptr; double Clock = 0; float Tick = 1 / 60.f, Rest = 0; bool Closing = false, AutoSpawn = true, Headless = false; float Respawn = 4; // AutoSpawn - создавать персонажей при входе и через Respawn секунд после гибели
     Ref<Instance> Root; Instance *Space, *Storage, *Hidden, *ServerScripts, *StarterGui, *Players, *Run, *Input, *Tweens, *Starter; Sky* Light; Landscape* Land; CameraView* View; Player* Me = nullptr; // Space - Workspace, Me - местный игрок
     std::vector<Part*> ByBody; std::vector<Decal*> Decals; std::vector<LightSource*> Lights; std::vector<Humanoid*> Walkers; std::vector<Ref<Instance>> Fresh, Moves, Edited, Playing; uint32_t GuiVersion = 1, SkinVersion = 1; // Fresh - скрипты, ждущие запуска, Moves и Edited - что изменилось для сети
     std::function<void(Instance& Event, const Values&)> ToServer; std::function<void(Instance& Event, Player* To, const Values&)> ToClient; std::function<void(Part&, Player*)> Give; // Подключает сеть: события и передача частей под управление игрока
@@ -68,6 +68,11 @@ public:
     template <class T = Part> T* Make(std::string_view ClassName, Instance* Parent) { return static_cast<T*>(Create(ClassName, Parent).Get()); } // Родитель обязателен: он держит объект живым
     Instance* Service(std::string_view Name) const { for (auto& C : Root->Children()) if (C->Class.Name == Name || C->Name == Name) return C.Get(); return nullptr; }
 
+    void SetHeadless(bool On) { // Без картинки мир считается так же, но всё, что нужно только глазам, не готовится и не хранится
+        if (On == Headless) return;
+        Headless = On; if (On) Assets.Strip(), Physics.Watched = false, Physics.Altered = {}, Ground.Unload(); else Assets.Restore();
+        ++GuiVersion, ++SkinVersion;
+    }
     void Simulate(float Elapsed); // Физика фиксированными шагами, персонажи, касания, плавные переходы
     bool RayCast(Vec3 From, Vec3 Way, RayHit& Out, const RayFilter& F = {}) const;
     template <class Fn> void PartsIn(Vec3 Low, Vec3 High, Fn&& Do) { Physics.Overlap(Low, High, [&](int I) { if (Part* P = Of(I)) Do(*P); }); }
@@ -152,7 +157,7 @@ inline void Weld::Cut() { if (Joined) Joined = false, Host->Physics.Unweld(Ia, I
 inline Weld::~Weld() { for (Weak* R : {&A, &B}) if (*R) std::erase(static_cast<Part*>(R->Get())->Joints, this); }
 inline Decal::~Decal() { if (Host) std::erase(Host->Decals, this); } inline LightSource::~LightSource() { if (Host) std::erase(Host->Lights, this); } inline Humanoid::~Humanoid() { if (Host) std::erase(Host->Walkers, this); }
 template <class T> void Track(std::vector<T*>& V, T* I, bool In) { auto It = std::find(V.begin(), V.end(), I); if (In && It == V.end()) V.push_back(I); if (!In && It != V.end()) V.erase(It); }
-inline void Decal::Load() { if (World && Host->Mode != Role::Server) Skin = Host->Assets.PictureOf(File); ++Host->SkinVersion; }
+inline void Decal::Load() { if (World) Skin = Host->Assets.PictureOf(File); ++Host->SkinVersion; }
 inline void Decal::Scoped(bool, bool) { Track(Host->Decals, this, World), Load(); }
 inline void LightSource::Scoped(bool, bool) { Track(Host->Lights, this, World); }
 inline void Humanoid::Scoped(bool, bool) { Track(Host->Walkers, this, World); }
@@ -181,7 +186,7 @@ inline void Humanoid::Drive(float Dt) {
 
 // ---------- Игра ----------
 inline Game::Game(Role Mode) : Mode(Mode) {
-    Physics.GravityForce = {0, -196.2f, 0}, Physics.Unit = 3, Physics.KillHeight = Mode == Role::Client ? -1e9f : -500, Assets.Keep = false;
+    Physics.GravityForce = {0, -196.2f, 0}, Physics.Unit = 3, Physics.KillHeight = Mode == Role::Client ? -1e9f : -500, Assets.Keep = false, Headless = Assets.Blind = Mode == Role::Server;
     Root = Create("DataModel"), Root->Live = true, Root->Name = "Game"; auto Add = [&](const char* N) { return Create(N, Root.Get()).Get(); };
     Space = Add("Workspace"), Players = Add("Players"), Light = (Sky*)Add("Lighting"), Storage = Add("ReplicatedStorage"), StarterGui = Add("StarterGui"), Hidden = Add("ServerStorage"), ServerScripts = Add("ServerScriptService"), Run = Add("RunService"), Input = Add("UserInputService"), Tweens = Add("TweenService"), Starter = Add("StarterPlayer");
     Land = Make<Landscape>("Terrain", Space), View = Make<CameraView>("Camera", Space);

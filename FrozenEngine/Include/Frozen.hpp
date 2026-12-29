@@ -1,5 +1,5 @@
 #pragma once
-// Frozen Engine V1.0 - интерфейс для приложения на C++. Внутренности движка сюда не попадают, особые флаги сборки приложению не нужны.
+// Frozen Engine V1.1.0 - интерфейс для приложения на C++. Внутренности движка сюда не попадают, особые флаги сборки приложению не нужны.
 // Всё вызывается из одного потока; рисование - из потока, где текущий контекст OpenGL ES 3.0
 #include "../Source/Materials.hpp"
 #include "../Source/Object.hpp"
@@ -8,8 +8,10 @@ struct lua_State;
 
 namespace Frozen {
 
+inline constexpr const char* Version = "1.1.0";
+
 enum class Mode { Offline, Server, Client }; // Одиночная игра, сервер без картинки, клиент
-struct Settings { Mode Kind = Mode::Offline; bool Scripts = true; size_t ScriptMemory = 64 << 20; int Threads = 0; }; // Threads: 0 - все ядра
+struct Settings { Mode Kind = Mode::Offline; bool Scripts = true; size_t ScriptMemory = 64 << 20; int Threads = 0; bool Headless = false; }; // Threads: 0 - все ядра. Headless - без картинки (сервер всегда начинает так)
 struct Hit { Ref<Instance> What; Vec3 Position, Normal; float Distance = 0; Material Kind = Material::Air; };
 struct Usage { // Во что обходится каждая часть движка: миллисекунды последнего кадра и байты
     float Physics = 0, Scripts = 0, Network = 0, Terrain = 0, Render = 0, Whole = 0, Prepare = 0; /* Prepare - часть Render до первого вызова OpenGL */ size_t WorldBytes = 0, TerrainBytes = 0, SurfaceBytes = 0, ObjectBytes = 0, ScriptBytes = 0, NetworkBytes = 0, ContentBytes = 0, RenderBytes = 0, VideoBytes = 0; int Parts = 0, Awake = 0, Objects = 0, Draws = 0, Triangles = 0, PartsShown = 0;
@@ -21,8 +23,13 @@ public:
 
     // ---------- Кадр ----------
     void Step(float Elapsed);                                            // Скрипты, физика, сеть. Время - в секундах с прошлого вызова
+    // ---------- Без картинки (headless): физика, столкновения, движение, скрипты и сеть работают как обычно, а рисование, тени, свет, интерфейс и картинки - нет ----------
+    void SetHeadless(bool On);                                            // Можно переключать на ходу. Видеопамять освобождается при следующем Draw
+    bool Headless() const;                                                // В сборке без графики (FrozenGraphics=OFF) всегда true
+    void Advance(float Seconds, float Tick = 1 / 60.f);                   // Просчитать столько времени мира сразу, не дожидаясь настоящего
+    void Loop(float Rate, const std::function<bool(float Elapsed)>& Each = {}); // Свой цикл: Rate шагов в секунду, пока Each возвращает true. Ждёт между шагами
     bool Draw(int Width, int Height, float Elapsed, unsigned Target = 0); // false - кадр не изменился, показывать нечего (буферы можно не менять местами). Target - номер FBO
-    void Snapshot(int Width, int Height, uint8_t* Rgba);                  // Кадр силами процессора, без OpenGL: превью карт, устройства без ES 3.0. Проще обычного: без теней, ламп и узоров
+    bool Snapshot(int Width, int Height, uint8_t* Rgba);                  // false - картинки нет (headless), буфер заполнен нулями. Кадр силами процессора, без OpenGL: превью карт, устройства без ES 3.0. Проще обычного: без теней, ламп и узоров
     void ContextLost();                                                  // Контекст OpenGL создан заново: видеопамять заполнится снова
     void Quality(float Scale, float FrameBudget = 0, bool Shadows = true, float Distance = 3000); // Доля разрешения мира 0.5..1; FrameBudget > 0 - подстраивать её под столько миллисекунд на кадр
     void InterfaceScale(float PixelsPerUnit);                            // Плотность экрана: 2-3 на телефонах

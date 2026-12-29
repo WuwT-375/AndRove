@@ -2,8 +2,8 @@
 #include "Controls.hpp"
 #include "Network.hpp"
 #include "Udp.hpp"
-#include "SoftRenderer.hpp"
 #ifndef FrozenNoGraphics
+#include "SoftRenderer.hpp"
 #include "Renderer.hpp"
 #endif
 #ifndef FrozenNoLuau
@@ -13,22 +13,29 @@
 namespace Frozen {
 
 struct Engine::Core {
-    Engine& E; Game G; Network N; Interface U; Controls K; Usage Last; float Wide = 1280, High = 720; Udp Net; std::unique_ptr<SoftRenderer> Soft;
+    Engine& E; Game G; Network N; Interface U; Controls K; Usage Last; float Wide = 1280, High = 720; Udp Net; bool Fonts = false;
 #ifndef FrozenNoGraphics
-    Renderer R;
+    Renderer R; std::unique_ptr<SoftRenderer> Soft; bool Stale = false; // Stale - видеопамять надо освободить: переключали режим
 #endif
 #ifndef FrozenNoLuau
     std::unique_ptr<LuauHost> Host; std::unique_ptr<LuauApi> Guest;
 #endif
     static double Now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
     Core(Engine& E, const Settings& S) : E(E), G(Role((int)S.Kind)), N(G) {
-        G.Physics.Threads = S.Threads; if (S.Kind != Mode::Server) G.Assets.Text.AddSystem();
+        G.Physics.Threads = S.Threads;
+#ifdef FrozenNoGraphics
+        G.SetHeadless(true);
+#else
+        if (S.Headless) G.SetHeadless(true);
+#endif
+        Letters();
         G.Print = [this](const std::string& T, int L) { if (this->E.OnPrint) this->E.OnPrint(T, L); else std::fprintf(L ? stderr : stdout, "%s\n", T.c_str()); }; G.Assets.Request = [this](const std::string& Name) { if (this->E.OnRequest) this->E.OnRequest(Name); };
         N.Send = [this](int P, const uint8_t* D, size_t Z) { if (Net.Alive()) Net.Send(P, D, Z); else if (this->E.OnSend) this->E.OnSend(P, D, Z); }; N.Accept = [this](int P, const std::string& Name, double U, const std::string& Pass) { return !this->E.OnAccept || this->E.OnAccept(P, Name, U, Pass); }; N.Joined = [this](bool Ok, const std::string& Why) { if (this->E.OnJoined) this->E.OnJoined(Ok, Why); }; U.Keyboard = [this](bool Show, const std::string& T) { if (this->E.OnKeyboard) this->E.OnKeyboard(Show, T); };
 #ifndef FrozenNoLuau
         if (S.Scripts) { Host = std::make_unique<LuauHost>(G), Host->Limit = S.ScriptMemory; Serve(Host->Api); }
 #endif
     }
+    void Letters() { if (!G.Headless && !Fonts) G.Assets.Text.AddSystem(), Fonts = true; } // Шрифты нужны только картинке
     ~Core() { G.Print = nullptr, G.Assets.Request = nullptr; }
 #ifndef FrozenNoLuau
     void Serve(LuauApi& A) { A.KeyDown = [this](int C) { return C > 0 && C < (int)K.Keys.size() && K.Keys[C]; }, A.Pointer = [this] { return K.Pointer * (1 / U.Scale); }; }
@@ -39,24 +46,57 @@ struct Engine::Core {
 #ifndef FrozenNoLuau
         if (Guest) Guest->Step(Dt), Guest->Tick();
 #endif
-        K.Move(G), G.Run->Fire("Stepped", {G.Clock, (double)Dt}); double B = Now(); G.Simulate(Dt); double C1 = Now(); G.Run->Fire("Heartbeat", {(double)Dt}); double D = Now(); N.Step(Dt); double Z = Now(); K.Watch(G, Dt), K.Buttons(G); Last.Scripts = float(B - A + D - C1), Last.Physics = float(C1 - B), Last.Network = float(Z - D), Last.Whole = float(Now() - A);
+        K.Move(G), G.Run->Fire("Stepped", {G.Clock, (double)Dt}); double B = Now(); G.Simulate(Dt); double C1 = Now(); G.Run->Fire("Heartbeat", {(double)Dt}); double D = Now(); N.Step(Dt); double Z = Now(); if (!G.Headless) K.Watch(G, Dt), K.Buttons(G); Last.Scripts = float(B - A + D - C1), Last.Physics = float(C1 - B), Last.Network = float(Z - D), Last.Whole = float(Now() - A);
     }
     void Input(const char* Event, int Type, int Code, Vec2 At, int State) { if (G.Input->Heard(Event)) { auto T = std::make_shared<Table>(); T->Fields = {{"UserInputType", Choice{InputTypes, Type}}, {"KeyCode", Choice{KeyCodes, Code}}, {"Position", Vec3{At.X, At.Y, 0}}, {"UserInputState", Choice{InputStates, State}}}; G.Input->Fire(Event, {T, false}); } }
 };
 
 Engine::Engine(const Settings& S) : C(std::make_unique<Core>(*this, S)) {} Engine::~Engine() = default;
 void Engine::Step(float Dt) { C->Step(Dt); }
+void Engine::SetHeadless(bool On) {
+#ifndef FrozenNoGraphics
+    if (On == C->G.Headless) return;
+    C->G.SetHeadless(On), C->Stale = true, C->Letters();
+    if (On) { // Кадр, раскладка интерфейса и кнопки на экране больше не нужны
+        C->Soft = nullptr; auto Keep = std::move(C->U.Keyboard); const float Scale = C->U.Scale; C->U.Blur(C->G, false), C->U = Interface(), C->U.Keyboard = std::move(Keep), C->U.Scale = Scale;
+        if (auto* Me = C->G.Me) if (auto* Up = Me->Find("PlayerGui")) if (Ref<Instance> S = Up->Find("TouchControls")) S->Destroy();
+        C->Last.Render = C->Last.Prepare = C->Last.Terrain = 0;
+    }
+#else
+    (void)On;
+#endif
+}
+bool Engine::Headless() const { return C->G.Headless; }
+void Engine::Advance(float Seconds, float Tick) {
+    Tick = std::clamp(Tick, 1 / 1000.f, 1 / 20.f); if (!(Seconds > 0)) return;
+    for (int64_t N = std::max<int64_t>(1, std::llround(double(Seconds) / Tick)); N > 0; --N) C->Step(Tick);
+}
+void Engine::Loop(float Rate, const std::function<bool(float)>& Each) {
+    using Clock = std::chrono::steady_clock; const auto Pace = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1 / std::clamp(Rate, 1.f, 1000.f)));
+    for (auto Last = Clock::now(), Next = Last;;) {
+        const auto Now = Clock::now(); const float Dt = std::chrono::duration<float>(Now - Last).count(); Last = Now; C->Step(Dt); if (Each && !Each(Dt)) return;
+        Next = std::max(Next + Pace, Clock::now() - Pace); std::this_thread::sleep_until(Next); // Отстали - не гонимся дольше одного шага
+    }
+}
 bool Engine::Draw(int W, int H, float Dt, unsigned Target) {
 #ifndef FrozenNoGraphics
+    if (C->Stale) C->Stale = false, C->R.Release(C->G);
+    if (C->G.Headless) return false;
     C->Wide = (float)W, C->High = (float)H; C->G.Run->Fire("RenderStepped", {(double)Dt}); double A = Core::Now(); bool Done = C->R.Draw(C->G, C->U, W, H, Dt, Target); C->Last.Render = float(Core::Now() - A), C->Last.Prepare = Done ? C->R.Stats.Prepare : C->Last.Render, C->Last.Terrain = C->G.Ground.Stats.Milliseconds; return Done;
 #else
     (void)W, (void)H, (void)Dt, (void)Target; return false;
 #endif
 }
-void Engine::Snapshot(int W, int H, uint8_t* Rgba) { if (!C->Soft) C->Soft = std::make_unique<SoftRenderer>(); C->Soft->Draw(C->G, C->U, W, H, Rgba); C->Last.Render = C->Soft->Stats.Milliseconds; }
+bool Engine::Snapshot(int W, int H, uint8_t* Rgba) {
+#ifndef FrozenNoGraphics
+    if (!C->G.Headless) { if (!C->Soft) C->Soft = std::make_unique<SoftRenderer>(); C->Soft->Draw(C->G, C->U, W, H, Rgba); C->Last.Render = C->Soft->Stats.Milliseconds; return true; }
+#endif
+    if (Rgba && W > 0 && H > 0 && W <= 8192 && H <= 8192) std::memset(Rgba, 0, size_t(W) * H * 4);
+    return false;
+}
 void Engine::ContextLost() {
 #ifndef FrozenNoGraphics
-    C->R.Reset();
+    C->R.Reset(), C->Stale = false;
 #endif
 }
 void Engine::Quality(float Scale, float Budget, bool Shadows, float Distance) {
