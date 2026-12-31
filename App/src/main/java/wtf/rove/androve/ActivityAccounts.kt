@@ -5,10 +5,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.widget.ArrayAdapter
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ListView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -47,13 +49,15 @@ class ActivityAccounts : AppCompatActivity() {
         findViewById<EditText>(R.id.HomePrivateField).setText(AppPrefs.HomePrivateLink(this))
         findViewById<EditText>(R.id.HomeSecondsField).setText(AppPrefs.HomeSeconds(this).toString())
 
+        WireField(findViewById(R.id.HomePlaceField))
+        WireField(findViewById(R.id.HomeJobField))
+        WireField(findViewById(R.id.HomePrivateField))
+        WireField(findViewById(R.id.HomeSecondsField))
+
         findViewById<Button>(R.id.SavePlace).setOnClickListener {
-            val PlaceId = findViewById<EditText>(R.id.HomePlaceField).text.toString().toLongOrNull() ?: 0L
-            val JobId = findViewById<EditText>(R.id.HomeJobField).text.toString().trim()
-            val Private = findViewById<EditText>(R.id.HomePrivateField).text.toString().trim()
-            val Seconds = findViewById<EditText>(R.id.HomeSecondsField).text.toString().toIntOrNull() ?: 3600
-            AppPrefs.SetHomeLaunch(this, PlaceId, JobId, Private, Seconds)
-            findViewById<TextView>(R.id.HomeNote).text = Lang.T(this, "SavePlace") + " · " + PlaceId
+            SavePlaceSilent()
+            findViewById<TextView>(R.id.HomeNote).text = Lang.T(this, "SavePlace") + " · " +
+                (findViewById<EditText>(R.id.HomePlaceField).text.toString().toLongOrNull() ?: 0L)
         }
         findViewById<Button>(R.id.AddAccount).setOnClickListener {
             startActivity(Intent(this, ActivityAccountEditor::class.java))
@@ -66,32 +70,82 @@ class ActivityAccounts : AppCompatActivity() {
             SessionRegistry.StopAll(this)
             findViewById<TextView>(R.id.HomeNote).text = Lang.T(this, "StopAll")
         }
-        findViewById<ListView>(R.id.AccountList).setOnItemClickListener { _, _, Index, _ ->
-            val Record = Rows[Index]
-            startActivity(Intent(this, ActivitySession::class.java).putExtra(ActivitySession.ExtraId, Record.Id))
-        }
-        findViewById<ListView>(R.id.AccountList).setOnItemLongClickListener { _, _, Index, _ ->
-            val Record = Rows[Index]
-            startActivity(Intent(this, ActivityAccountEditor::class.java).putExtra(ActivityAccountEditor.ExtraId, Record.Id))
-            true
-        }
         window.decorView.setBackgroundColor(ThemeStore.Active(this).Background)
     }
 
     override fun onResume() {
         super.onResume()
         Tabs.Bind(this)
+        FillAccounts()
+        ThemeApply.PaintActivity(this)
+        // Keep typed seconds/place after resume; do not overwrite focused fields.
+    }
+
+    private fun WireField(Field: EditText) {
+        Field.isEnabled = true
+        Field.isFocusable = true
+        Field.isFocusableInTouchMode = true
+        Field.isCursorVisible = true
+        Field.setOnFocusChangeListener { View, HasFocus ->
+            if (HasFocus) {
+                View.post {
+                    val Scroll = findViewById<ScrollView>(R.id.HomeScroll)
+                    Scroll.smoothScrollTo(0, (View.top + (View.parent as View).top).coerceAtLeast(0))
+                }
+            }
+        }
+        Field.setOnEditorActionListener { _, Action, _ ->
+            if (Action == EditorInfo.IME_ACTION_DONE) {
+                SavePlaceSilent()
+                Field.clearFocus()
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    private fun FillAccounts() {
         Rows = AccountVault.List()
-        val Lines = Rows.map { Record ->
+        val Box = findViewById<LinearLayout>(R.id.AccountListBox)
+        Box.removeAllViews()
+        val Theme = ThemeStore.Active(this)
+        val Density = resources.displayMetrics.density
+        if (Rows.isEmpty()) {
+            val Empty = TextView(this)
+            Empty.text = Lang.T(this, "NewAccount")
+            Empty.setTextColor(Theme.Muted)
+            Empty.setPadding(0, (8 * Density).toInt(), 0, (8 * Density).toInt())
+            Box.addView(Empty)
+            return
+        }
+        for (Index in Rows.indices) {
+            val Record = Rows[Index]
             val Proxy = if (Record.Proxy.Host.isBlank()) Lang.T(this, "Direct") else "${Record.Proxy.Scheme} ${Record.Proxy.Host}:${Record.Proxy.Port}"
             val Cookie = if (Record.HasCookie) Lang.T(this, "CookieOk") else Lang.T(this, "CookieMissing")
             val Who = if (Record.UserName.isBlank()) Record.Label else "${Record.Label} · ${Record.UserName}"
             val Live = SessionRegistry.Current(Record.Id)
             val State = if (Live == null) "" else "\nLIVE · ${Live.Summary}"
-            "$Who\n$Cookie · $Proxy$State"
+            val Row = TextView(this)
+            Row.text = "$Who\n$Cookie · $Proxy$State"
+            Row.setTextColor(Theme.Text)
+            Row.setBackgroundColor(Theme.Card)
+            Row.setPadding((12 * Density).toInt(), (12 * Density).toInt(), (12 * Density).toInt(), (12 * Density).toInt())
+            val Params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            Params.bottomMargin = (8 * Density).toInt()
+            Row.layoutParams = Params
+            Row.setOnClickListener {
+                startActivity(Intent(this, ActivitySession::class.java).putExtra(ActivitySession.ExtraId, Record.Id))
+            }
+            Row.setOnLongClickListener {
+                startActivity(Intent(this, ActivityAccountEditor::class.java).putExtra(ActivityAccountEditor.ExtraId, Record.Id))
+                true
+            }
+            Box.addView(Row)
         }
-        findViewById<ListView>(R.id.AccountList).adapter = ArrayAdapter(this, R.layout.account_row, Lines)
-        ThemeApply.PaintActivity(this)
     }
 
     private fun SavePlaceSilent() {
