@@ -15,6 +15,10 @@ import androidx.appcompat.app.AppCompatActivity
  * No cookie is sent.
  */
 class ActivitySearch : AppCompatActivity() {
+    override fun attachBaseContext(NewBase: android.content.Context) {
+        super.attachBaseContext(Lang.ApplyLocale(NewBase))
+    }
+
     private val Hits = ArrayList<Long>()
 
     override fun onCreate(Saved: Bundle?) {

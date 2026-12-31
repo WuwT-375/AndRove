@@ -12,6 +12,10 @@ import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 
 class ActivityAccountEditor : AppCompatActivity() {
+    override fun attachBaseContext(NewBase: android.content.Context) {
+        super.attachBaseContext(Lang.ApplyLocale(NewBase))
+    }
+
     private var AccountId: String? = null
     private var Probe: SessionProcess? = null
     private var IgnorePreset = true

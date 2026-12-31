@@ -13,6 +13,10 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class ActivityScripts : AppCompatActivity() {
+    override fun attachBaseContext(NewBase: android.content.Context) {
+        super.attachBaseContext(Lang.ApplyLocale(NewBase))
+    }
+
     private var OpenId: String? = null
     private var Watching = false
     private var Shown = ""

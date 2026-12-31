@@ -43,8 +43,10 @@ import kotlin.math.sqrt
 object CollisionHost {
     class Stroke {
         var AppliedKey: Int = 0
+        var AppliedPlayers: Int = 0
         var BodyQuiet: Boolean = false
         var LastAsk: Long = 0
+        var LastRoster: Long = 0
         var LastReport: Long = 0
         var LastGrounded: Boolean? = null
         var LastBlocked: Boolean? = null
@@ -69,11 +71,74 @@ object CollisionHost {
 
     data class Body(val X: Float, val Y: Float, val Z: Float, val Name: String)
 
+    data class Other(
+        val UserId: Long,
+        val Name: String,
+        val X: Float,
+        val Y: Float,
+        val Z: Float,
+    )
+
+    /** Smooth path between sparse world snapshots. */
+    private class Track {
+        var FromX = 0f
+        var FromY = 0f
+        var FromZ = 0f
+        var ToX = 0f
+        var ToY = 0f
+        var ToZ = 0f
+        var FromNs = 0L
+        var ToNs = 0L
+        var Name = ""
+        var Has = false
+
+        fun Push(X: Float, Y: Float, Z: Float, Name: String, Now: Long) {
+            if (!Has) {
+                FromX = X; FromY = Y; FromZ = Z
+                ToX = X; ToY = Y; ToZ = Z
+                FromNs = Now; ToNs = Now
+                this.Name = Name
+                Has = true
+                return
+            }
+            val Dx = X - ToX
+            val Dy = Y - ToY
+            val Dz = Z - ToZ
+            if (Dx * Dx + Dy * Dy + Dz * Dz < 0.0004f) {
+                this.Name = Name
+                return
+            }
+            val Shown = Sample(Now)
+            FromX = Shown[0]; FromY = Shown[1]; FromZ = Shown[2]
+            FromNs = Now
+            ToX = X; ToY = Y; ToZ = Z
+            // Ease toward the new sample over ~70 ms (world.subscribe ~20 Hz).
+            ToNs = Now + 70_000_000L
+            this.Name = Name
+        }
+
+        fun Sample(Now: Long): FloatArray {
+            if (!Has) return floatArrayOf(0f, 0f, 0f)
+            val Span = (ToNs - FromNs).coerceAtLeast(1L)
+            val T = ((Now - FromNs).toDouble() / Span.toDouble()).coerceIn(0.0, 1.25)
+            // Ease out a little past 1.0 so late packets do not hard-stop.
+            val U = if (T <= 1.0) T else 1.0 + (T - 1.0) * 0.35
+            return floatArrayOf(
+                (FromX + (ToX - FromX) * U).toFloat(),
+                (FromY + (ToY - FromY) * U).toFloat(),
+                (FromZ + (ToZ - FromZ) * U).toFloat(),
+            )
+        }
+    }
+
     private class Snapshot {
         var Parts: List<Block> = emptyList()
         var Key: Int = 0
         var Body: Body? = null
         var Count: Int = 0
+        var Players: List<Other> = emptyList()
+        var PlayersKey: Int = 0
+        val Path = Track()
     }
 
     private class PictureGl {
@@ -587,15 +652,20 @@ object CollisionHost {
     private fun Pump(Seat: Seat, Core: Engine, Drawing: Boolean) {
         Drain(Seat)
         Apply(Seat, Core)
+        ApplyPlayers(Seat, Core)
         Place(Seat, Core)
         Quiet(Seat, Core)
         if (Drawing) {
             Steer(Seat, Core)
         }
         val Now = System.nanoTime()
-        if (Now - Seat.Slot.LastAsk > 3_000_000_000L) {
+        if (Now - Seat.Slot.LastAsk > 2_000_000_000L) {
             Seat.Slot.LastAsk = Now
             SessionRegistry.AskMap(Seat.Id)
+        }
+        if (Now - Seat.Slot.LastRoster > 1_500_000_000L) {
+            Seat.Slot.LastRoster = Now
+            SessionRegistry.AskRoster(Seat.Id)
         }
     }
 
@@ -691,12 +761,76 @@ object CollisionHost {
                 Seat.World.Key = Parts.toString().hashCode()
                 Seat.World.Count = Data.optInt("count", Rows.size)
             }
-            val Me = Data.optJSONObject("me") ?: continue
-            val Pos = Me.optJSONArray("pos") ?: continue
-            if (Pos.length() < 3) {
+            val Me = Data.optJSONObject("me")
+            if (Me != null) {
+                val Pos = Me.optJSONArray("pos")
+                if (Pos != null && Pos.length() >= 3) {
+                    val Bx = Num(Pos, 0)
+                    val By = Num(Pos, 1)
+                    val Bz = Num(Pos, 2)
+                    val Bn = Me.optString("name")
+                    Seat.World.Body = Body(Bx, By, Bz, Bn)
+                    Seat.World.Path.Push(Bx, By, Bz, Bn, System.nanoTime())
+                }
+            }
+            val Players = Data.optJSONArray("players")
+            if (Players != null) {
+                val Rows = ArrayList<Other>(Players.length())
+                for (Index in 0 until Players.length()) {
+                    val Row = Players.optJSONObject(Index) ?: continue
+                    val Pos = Row.optJSONArray("pos") ?: Row.optJSONArray("position")
+                    if (Pos == null || Pos.length() < 3) {
+                        continue
+                    }
+                    val UserId = when {
+                        Row.has("user_id") -> Row.optLong("user_id")
+                        Row.has("userId") -> Row.optLong("userId")
+                        Row.has("id") -> Row.optLong("id")
+                        else -> Index.toLong()
+                    }
+                    val Name = Row.optString("name").ifEmpty { Row.optString("username") }.ifEmpty { "Player" }
+                    Rows.add(Other(UserId, Name, Num(Pos, 0), Num(Pos, 1), Num(Pos, 2)))
+                }
+                Seat.World.Players = Rows
+                Seat.World.PlayersKey = Players.toString().hashCode()
+            }
+        }
+    }
+
+    private fun ApplyPlayers(Seat: Seat, Core: Engine) {
+        if (Seat.World.PlayersKey == 0 || Seat.World.PlayersKey == Seat.Slot.AppliedPlayers) {
+            return
+        }
+        Seat.Slot.AppliedPlayers = Seat.World.PlayersKey
+        val Space = Core.Workspace
+        Space.Find("AndRovePlayers")?.Destroy()
+        val Folder = Space.Add("Folder", "Name" to "AndRovePlayers")
+        val LocalId = SessionRegistry.Current(Seat.Id)?.Secret?.Record?.UserId ?: 0L
+        for (Who in Seat.World.Players) {
+            if (LocalId != 0L && Who.UserId == LocalId) {
                 continue
             }
-            Seat.World.Body = Body(Num(Pos, 0), Num(Pos, 1), Num(Pos, 2), Me.optString("name"))
+            val Model = Folder.Add("Model", "Name" to Who.Name.ifBlank { "Player" })
+            fun Part(Name: String, Size: Vector3, OffsetY: Float, Color: Color3) {
+                Model.Add(
+                    "Part",
+                    "Name" to Name,
+                    "Size" to Size,
+                    "CFrame" to CFrame(Vector3(Who.X, Who.Y + OffsetY, Who.Z)),
+                    "Anchored" to true,
+                    "CanCollide" to false,
+                    "CanQuery" to false,
+                    "CastShadow" to false,
+                    "Color" to Color,
+                    "Material" to "Plastic",
+                )
+            }
+            Part("Head", Vector3(1.2f, 1.2f, 1.2f), 2.5f, Color3(0.95f, 0.8f, 0.65f))
+            Part("Torso", Vector3(2f, 2f, 1f), 1.0f, Color3(0.2f, 0.45f, 0.85f))
+            Part("LeftArm", Vector3(1f, 2f, 1f), 1.0f, Color3(0.95f, 0.8f, 0.65f))
+            Part("RightArm", Vector3(1f, 2f, 1f), 1.0f, Color3(0.95f, 0.8f, 0.65f))
+            Part("LeftLeg", Vector3(1f, 2f, 1f), -1.0f, Color3(0.25f, 0.35f, 0.25f))
+            Part("RightLeg", Vector3(1f, 2f, 1f), -1.0f, Color3(0.25f, 0.35f, 0.25f))
         }
     }
 
@@ -735,16 +869,26 @@ object CollisionHost {
                 "CanQuery" to Solid,
                 "CastShadow" to false,
                 "Color" to Color3(Red, Green, Blue),
-                "Material" to if (Liquid) "Water" else "Plastic",
-                "Transparency" to if (See || Liquid) 0.55 else 0.0,
+                "Material" to when {
+                    Liquid -> "Water"
+                    See -> "Glass"
+                    Red > 0.35f && Green > 0.45f && Blue < 0.35f -> "Grass"
+                    Red > 0.5f && Green > 0.45f && Blue > 0.35f -> "Sand"
+                    Red < 0.35f && Green < 0.35f && Blue < 0.35f -> "Slate"
+                    else -> "Plastic"
+                },
+                "Transparency" to if (See || Liquid) 0.45 else 0.0,
             )
         }
     }
 
     private fun Place(Seat: Seat, Core: Engine) {
-        val Here = Seat.World.Body ?: return
+        if (Seat.World.Body == null) {
+            return
+        }
         val Root = RootOf(Core) ?: return
-        Root["CFrame"] = CFrame(Vector3(Here.X, Here.Y, Here.Z))
+        val Smooth = Seat.World.Path.Sample(System.nanoTime())
+        Root["CFrame"] = CFrame(Vector3(Smooth[0], Smooth[1], Smooth[2]))
     }
 
     private fun Quiet(Seat: Seat, Core: Engine) {

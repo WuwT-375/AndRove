@@ -16,6 +16,10 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 class ActivityPreview : AppCompatActivity() {
+    override fun attachBaseContext(NewBase: android.content.Context) {
+        super.attachBaseContext(Lang.ApplyLocale(NewBase))
+    }
+
     private var Watching = false
     private var UserPick = false
     private var Full = false
@@ -171,12 +175,12 @@ class ActivityPreview : AppCompatActivity() {
         }
         ShownIds = Key
         val Labels = if (Ids.isEmpty()) {
-            listOf("No running profile")
+            listOf(Lang.T(this, "NoRunning"))
         } else {
             Ids.map { Item ->
                 val Live = SessionRegistry.Current(Item)
                 val Name = Live?.Secret?.Record?.Label ?: Item
-                val Physics = if (Live?.Options?.Physics == true) "physics" else "no physics"
+                val Physics = if (Live?.Options?.Physics == true) Lang.T(this, "PhysicsOn") else Lang.T(this, "PhysicsOff")
                 "$Name · $Physics"
             }
         }

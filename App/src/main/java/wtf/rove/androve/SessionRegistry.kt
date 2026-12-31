@@ -166,6 +166,10 @@ object SessionRegistry {
 
     fun LaunchSaved(Context: Context): String {
         val Notes = ArrayList<String>()
+        val HomePlace = AppPrefs.HomePlaceId(Context)
+        val HomeJob = AppPrefs.HomeJobId(Context)
+        val HomePrivate = AppPrefs.HomePrivateLink(Context)
+        val HomeSeconds = AppPrefs.HomeSeconds(Context)
         for (Record in AccountVault.List()) {
             if (Clients[Record.Id] != null) {
                 Notes.add("${Record.Label}: already running")
@@ -176,19 +180,23 @@ object SessionRegistry {
                 Notes.add("${Record.Label}: no cookie")
                 continue
             }
-            if (Record.LastPlaceId <= 0L && Record.LastPrivate.isBlank()) {
-                Notes.add("${Record.Label}: join it once so the place is remembered")
+            val PlaceId = if (HomePlace > 0L) HomePlace else Record.LastPlaceId
+            val JobId = if (HomeJob.isNotBlank()) HomeJob else Record.LastJobId
+            val Private = if (HomePrivate.isNotBlank()) HomePrivate else Record.LastPrivate
+            val Seconds = if (HomePlace > 0L || HomePrivate.isNotBlank()) HomeSeconds else Record.LastSeconds
+            if (PlaceId <= 0L && Private.isBlank()) {
+                Notes.add("${Record.Label}: set a place on the home tab")
                 continue
             }
             Open(
                 Context,
                 Secret,
                 LaunchOptions(
-                    PlaceId = Record.LastPlaceId,
-                    JobId = Record.LastJobId,
-                    PrivateLink = Record.LastPrivate,
+                    PlaceId = PlaceId,
+                    JobId = JobId,
+                    PrivateLink = Private,
                     Sandbox = false,
-                    Seconds = Record.LastSeconds,
+                    Seconds = Seconds,
                     LuaMemoryMib = Record.LuaMemoryMib,
                     Physics = Record.Physics,
                     Lightweight = Record.Lightweight,
@@ -244,6 +252,15 @@ object SessionRegistry {
             return
         }
         Current.Process.Live("world.map", JSONObject().put("radius", 400).put("max_parts", 2000))
+    }
+
+    fun AskRoster(Id: String) {
+        val Current = Clients[Id] ?: return
+        if (!Current.Ready || Current.Options.JoinOnly) {
+            return
+        }
+        Current.Process.Live("world.roster", JSONObject())
+        Current.Process.Live("world.snapshot", JSONObject())
     }
 
     private fun Note(Current: Live, Frame: JSONObject) {
@@ -540,6 +557,9 @@ object SessionPresence {
 
     fun Up(Context: Context) {
         Count.incrementAndGet()
+        if (RootKeepAlive.HasRoot() && !AppPrefs.NotificationsOn(Context)) {
+            RootKeepAlive.SoftProtect()
+        }
         ServiceSession.Start(Context, SessionRegistry.ActiveLabels())
     }
 
@@ -551,5 +571,15 @@ object SessionPresence {
         } else {
             ServiceSession.Start(Context, SessionRegistry.ActiveLabels())
         }
+    }
+
+    fun Refresh(Context: Context) {
+        if (Count.get() <= 0) {
+            return
+        }
+        if (RootKeepAlive.HasRoot() && !AppPrefs.NotificationsOn(Context)) {
+            RootKeepAlive.SoftProtect()
+        }
+        ServiceSession.Start(Context, SessionRegistry.ActiveLabels())
     }
 }

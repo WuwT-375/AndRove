@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0B0A12"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <EditText
+            android:id="@+id/ThemeNameField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Theme name"
+            android:textColor="#F4F1FF"
+            android:textColorHint="#9B93C2" />
+
+        <!-- Background -->
+        <TextView android:id="@+id/LabelBackground" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Background" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorBackground" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchBackground" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelSurface" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Surface" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorSurface" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchSurface" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelCard" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Card" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorCard" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchCard" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelPrimary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Primary" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorPrimary" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchPrimary" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelSecondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Secondary" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorSecondary" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchSecondary" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelText" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Text" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchText" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelMuted" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Muted" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorMuted" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchMuted" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelDanger" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Danger" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorDanger" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchDanger" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/LabelAccent" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9B93C2" android:text="Accent" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/ColorAccent" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#F4F1FF" />
+            <View android:id="@+id/SwatchAccent" android:layout_width="48dp" android:layout_height="36dp" android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingTop="16dp">
+
+            <Button
+                android:id="@+id/SaveTheme"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Save"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/CancelTheme"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Cancel"
+                android:textAllCaps="false" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

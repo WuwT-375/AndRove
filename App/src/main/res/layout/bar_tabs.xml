@@ -3,22 +3,25 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:paddingBottom="8dp">
+    android:paddingBottom="10dp"
+    android:paddingTop="4dp">
 
     <Button
         android:id="@+id/TabHome"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="40dp"
         android:layout_weight="1"
-        android:text="Profiles"
+        android:layout_marginEnd="4dp"
+        android:text="Home"
         android:textAllCaps="false"
         android:textSize="12sp" />
 
     <Button
         android:id="@+id/TabScripts"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="40dp"
         android:layout_weight="1"
+        android:layout_marginEnd="4dp"
         android:text="Scripts"
         android:textAllCaps="false"
         android:textSize="12sp" />
@@ -26,9 +29,19 @@
     <Button
         android:id="@+id/TabPreview"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="40dp"
         android:layout_weight="1"
-        android:text="предпросмотр"
+        android:layout_marginEnd="4dp"
+        android:text="Preview"
+        android:textAllCaps="false"
+        android:textSize="12sp" />
+
+    <Button
+        android:id="@+id/TabSettings"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_weight="1"
+        android:text="Settings"
         android:textAllCaps="false"
         android:textSize="12sp" />
 </LinearLayout>

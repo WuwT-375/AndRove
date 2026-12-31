@@ -207,7 +207,7 @@ class SessionProcess(
     }
 
     fun SubscribeWorld() {
-        Live("world.subscribe", JSONObject().put("hz", 2).put("seconds", 55))
+        Live("world.subscribe", JSONObject().put("hz", 20).put("seconds", 55))
     }
 
     fun Leave() {

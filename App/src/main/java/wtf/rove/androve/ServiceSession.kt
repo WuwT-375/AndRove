@@ -12,18 +12,27 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 
 /**
- * Keeps joined clients alive when the screen is off. The process itself is
- * the Rove worker; this service only holds the Android process in the foreground.
+ * Keeps joined clients alive when the screen is off.
+ * Notification can be silenced in Settings; with root, oom_score_adj is softened instead.
  */
 class ServiceSession : Service() {
     override fun onBind(Intent: Intent?): IBinder? = null
 
     override fun onStartCommand(Intent: Intent?, Flags: Int, StartId: Int): Int {
         val Label = Intent?.getStringExtra(ExtraLabel) ?: "AndRove"
-        val ChannelId = "AndRoveSession"
+        val Show = AppPrefs.NotificationsOn(this)
+        if (!Show && RootKeepAlive.HasRoot()) {
+            RootKeepAlive.SoftProtect()
+        }
+        val ChannelId = if (Show) "AndRoveSession" else "AndRoveSessionQuiet"
         val Manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            val Channel = NotificationChannel(ChannelId, "Game session", NotificationManager.IMPORTANCE_LOW)
+            val Importance = if (Show) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_MIN
+            val Channel = NotificationChannel(ChannelId, if (Show) "Game session" else "Background session", Importance)
+            Channel.setShowBadge(false)
+            if (!Show) {
+                Channel.setSound(null, null)
+            }
             Manager.createNotificationChannel(Channel)
         }
         val Open = PendingIntent.getActivity(
@@ -32,12 +41,21 @@ class ServiceSession : Service() {
             Intent(this, ActivityAccounts::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        val Text = if (Show) {
+            Label
+        } else if (RootKeepAlive.HasRoot()) {
+            "Running (root keep-alive)"
+        } else {
+            "Running in background"
+        }
         val Notice: Notification = NotificationCompat.Builder(this, ChannelId)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("AndRove")
-            .setContentText(Label)
+            .setContentText(Text)
             .setContentIntent(Open)
             .setOngoing(true)
+            .setSilent(!Show)
+            .setPriority(if (Show) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_MIN)
             .build()
         startForeground(1, Notice)
         return START_STICKY

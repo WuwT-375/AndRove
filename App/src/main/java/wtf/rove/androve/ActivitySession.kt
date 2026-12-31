@@ -15,6 +15,10 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 
 class ActivitySession : AppCompatActivity() {
+    override fun attachBaseContext(NewBase: android.content.Context) {
+        super.attachBaseContext(Lang.ApplyLocale(NewBase))
+    }
+
     private var AccountId: String = ""
     private var Watching = false
     private var Lease: String? = null
@@ -36,6 +40,8 @@ class ActivitySession : AppCompatActivity() {
         val PlaceField = findViewById<EditText>(R.id.PlaceField)
         if (PlaceExtra > 0L) {
             PlaceField.setText(PlaceExtra.toString())
+        } else if (AppPrefs.HomePlaceId(this) > 0L) {
+            PlaceField.setText(AppPrefs.HomePlaceId(this).toString())
         } else if (Record != null && Record.LastPlaceId > 0L) {
             PlaceField.setText(Record.LastPlaceId.toString())
         }
