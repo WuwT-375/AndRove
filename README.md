@@ -30,3 +30,7 @@ OpenSSL 3.5 static libs are required because Rove's default transport is `rbx-rt
 ## What was verified here
 
 I ran this on my Xiaomi tablet and it worked perfectly - games loaded, scripts executed. The client does not have graphics rendering tho, ill add this in the future. For now its capable of launching armies of bots into any game, but its not suitable for normal humans to play Roblox
+
+## Terminal tool
+
+See `Cli/` for the parallel command-line interface (`Cli/BUILD_PATHS.md`).

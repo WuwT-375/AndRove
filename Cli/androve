@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""Entry point for the AndRove terminal tool."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+Here = Path(__file__).resolve().parent
+if str(Here) not in sys.path:
+    sys.path.insert(0, str(Here))
+
+from androve_cli.app import Main
+
+if __name__ == "__main__":
+    raise SystemExit(Main())

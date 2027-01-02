@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "androve-cli"
+version = "1.0.0"
+description = "Terminal interface for AndRove session tooling"
+readme = "BUILD_PATHS.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+androve = "androve_cli.app:Main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["androve_cli*"]
