@@ -17,6 +17,8 @@ object AppPrefs {
     private const val KeyJobId = "HomeJobId"
     private const val KeyPrivateLink = "HomePrivateLink"
     private const val KeySeconds = "HomeSeconds"
+    private const val KeyMaxPerVpn = "MaxProfilesPerVpn"
+    private const val KeySafeStop = "SafeStopMinutes"
 
     private fun Store(Context: Context): SharedPreferences {
         return Context.applicationContext.getSharedPreferences(Name, Context.MODE_PRIVATE)
@@ -69,6 +71,22 @@ object AppPrefs {
             .putString(KeyPrivateLink, PrivateLink)
             .putInt(KeySeconds, Seconds.coerceIn(1, 2592000))
             .apply()
+    }
+
+    fun MaxProfilesPerVpn(Context: Context): Int {
+        return Store(Context).getInt(KeyMaxPerVpn, 3).coerceIn(1, 50)
+    }
+
+    fun SetMaxProfilesPerVpn(Context: Context, Value: Int) {
+        Store(Context).edit().putInt(KeyMaxPerVpn, Value.coerceIn(1, 50)).apply()
+    }
+
+    fun SafeStopMinutes(Context: Context): Int {
+        return Store(Context).getInt(KeySafeStop, 30).coerceIn(1, 24 * 60)
+    }
+
+    fun SetSafeStopMinutes(Context: Context, Value: Int) {
+        Store(Context).edit().putInt(KeySafeStop, Value.coerceIn(1, 24 * 60)).apply()
     }
 
     fun ResolvedLocale(Context: Context): Locale {

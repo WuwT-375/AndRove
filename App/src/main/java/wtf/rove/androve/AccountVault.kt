@@ -49,7 +49,7 @@ object AccountVault {
         return AccountSecret(WithPassword, Cookie)
     }
 
-    fun Save(Id: String?, Label: String, CookieRaw: String?, Proxy: ProxyRecord, LuaMemoryMib: Int, Physics: Boolean, Lightweight: Boolean, Device: DeviceRecord = DeviceRecord()) {
+    fun Save(Id: String?, Label: String, CookieRaw: String?, Proxy: ProxyRecord, LuaMemoryMib: Int, Physics: Boolean, Lightweight: Boolean, Device: DeviceRecord = DeviceRecord(), ProxyMode: String = "manual") {
         val Existing = Id?.let { LoadSecret(it) }
         val Cookie = when {
             CookieRaw == null -> Existing?.Cookie ?: ""
@@ -73,6 +73,10 @@ object AccountVault {
             LuaMemoryMib = LuaMemoryMib.coerceIn(8, 512),
             Physics = Physics,
             Lightweight = Lightweight,
+            ProxyMode = when (ProxyMode) {
+                "dynamic", "direct", "manual" -> ProxyMode
+                else -> "manual"
+            },
             LastPlaceId = Existing?.Record?.LastPlaceId ?: 0L,
             LastJobId = Existing?.Record?.LastJobId ?: "",
             LastPrivate = Existing?.Record?.LastPrivate ?: "",

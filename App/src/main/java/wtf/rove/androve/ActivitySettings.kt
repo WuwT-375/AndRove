@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -66,6 +67,22 @@ class ActivitySettings : AppCompatActivity() {
             SessionPresence.Refresh(this)
         }
 
+        findViewById<EditText>(R.id.MaxPerVpn).setText(AppPrefs.MaxProfilesPerVpn(this).toString())
+        findViewById<EditText>(R.id.SafeStopMinutes).setText(AppPrefs.SafeStopMinutes(this).toString())
+        VpnPool.EnsureLoaded(this)
+        findViewById<TextView>(R.id.VpnPoolStatus).text = "VPN pool: " + VpnPool.Status()
+        findViewById<EditText>(R.id.MaxPerVpn).setOnFocusChangeListener { _, HasFocus ->
+            if (!HasFocus) {
+                val Value = findViewById<EditText>(R.id.MaxPerVpn).text.toString().toIntOrNull() ?: 3
+                AppPrefs.SetMaxProfilesPerVpn(this, Value)
+            }
+        }
+        findViewById<EditText>(R.id.SafeStopMinutes).setOnFocusChangeListener { _, HasFocus ->
+            if (!HasFocus) {
+                val Value = findViewById<EditText>(R.id.SafeStopMinutes).text.toString().toIntOrNull() ?: 30
+                AppPrefs.SetSafeStopMinutes(this, Value)
+            }
+        }
         findViewById<TextView>(R.id.RootStatus).text = if (RootKeepAlive.HasRoot()) {
             Lang.T(this, "RootFound")
         } else {
@@ -96,6 +113,12 @@ class ActivitySettings : AppCompatActivity() {
                 .setNegativeButton(Lang.T(this, "Cancel"), null)
                 .show()
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        AppPrefs.SetMaxProfilesPerVpn(this, findViewById<EditText>(R.id.MaxPerVpn).text.toString().toIntOrNull() ?: 3)
+        AppPrefs.SetSafeStopMinutes(this, findViewById<EditText>(R.id.SafeStopMinutes).text.toString().toIntOrNull() ?: 30)
     }
 
     override fun onResume() {

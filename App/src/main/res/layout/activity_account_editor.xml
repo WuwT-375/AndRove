@@ -51,7 +51,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
-        <EditText
+        
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Proxy mode"
+            android:textColor="#9B93C2" />
+        <Spinner
+            android:id="@+id/ProxyMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+<EditText
             android:id="@+id/ProxyHost"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

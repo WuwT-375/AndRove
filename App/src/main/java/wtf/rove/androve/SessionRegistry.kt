@@ -68,12 +68,23 @@ object SessionRegistry {
         if (Previous != null) {
             Previous.UserLeft = true
             Previous.Process.Leave()
+            VpnPool.Release(Id)
+        }
+        var Effective = Secret
+        val Mode = Secret.Record.ProxyMode.ifBlank { "manual" }
+        if (Mode == "dynamic") {
+            val Assigned = VpnPool.Assign(AppContext, Id, AppPrefs.MaxProfilesPerVpn(AppContext))
+            if (Assigned != null) {
+                Effective = AccountSecret(Secret.Record.copy(Proxy = Assigned), Secret.Cookie)
+            }
+        } else if (Mode == "direct") {
+            Effective = AccountSecret(Secret.Record.copy(Proxy = ProxyRecord("socks5", "", 0, "", "")), Secret.Cookie)
         }
         val Log = StringBuilder()
         val Listeners = CopyOnWriteArrayList<(JSONObject) -> Unit>()
         val Pending = ArrayList<String>()
         lateinit var Opened: Live
-        val Process = SessionProcess(AppContext, Secret, Options, { Frame ->
+        val Process = SessionProcess(AppContext, Effective, Options, { Frame ->
             val Current = Clients[Id]
             if (Current == null || Current.Generation != Generation) {
                 return@SessionProcess
@@ -91,6 +102,7 @@ object SessionRegistry {
             SessionLog.Append(Current.AppContext, Id, ExitWords(Code))
             Clients.remove(Id, Current)
             CollisionHost.Released(Id)
+            VpnPool.Release(Id)
             SessionPresence.Down(AppContext)
             val Gone = JSONObject().put("kind", "notice").put("message", "worker exit $Code")
             Dispatch(Id, Listeners, Gone)
@@ -551,6 +563,32 @@ object SessionRegistry {
         }
     }
 }
+
+    fun SafeStopAll(Context: Context, WindowMinutes: Int = AppPrefs.SafeStopMinutes(Context)) {
+        val Ids = Clients.keys.toList()
+        if (Ids.isEmpty()) {
+            return
+        }
+        val WindowMs = (WindowMinutes.coerceIn(1, 24 * 60) * 60_000L)
+        val Delays = Ids.map { kotlin.random.Random.nextLong(0L, WindowMs + 1) }.sorted()
+        val Shuffled = Ids.shuffled()
+        Thread({
+            val Start = System.currentTimeMillis()
+            for (Index in Shuffled.indices) {
+                val Wait = Delays[Index] - (System.currentTimeMillis() - Start)
+                if (Wait > 0) {
+                    try {
+                        Thread.sleep(Wait)
+                    } catch (Ignored: InterruptedException) {
+                        break
+                    }
+                }
+                Leave(Context, Shuffled[Index])
+                VpnPool.Release(Shuffled[Index])
+            }
+        }, "AndRoveSafeStop").start()
+    }
+
 
 object SessionPresence {
     private val Count = AtomicLong(0)

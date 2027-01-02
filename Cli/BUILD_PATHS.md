@@ -2,6 +2,12 @@
 
 Linux **x86_64** and **aarch64** are the primary targets. Any host with a terminal and Python 3.10+ can run the tool; the session binary is built per architecture.
 
+## Automatic first run
+
+On first launch `./androve` installs a local Rust toolchain if needed, clones the session worker sources, builds the binary for this CPU (`x86_64` or `aarch64`), and places it under `~/.androve/bin/` with execute permission. No manual worker install is required.
+
+Optional overrides: `ANDROVE_HOME`, `ANDROVE_WORKER`, `ANDROVE_ROVE_SRC`, `ANDROVE_DATA_ROOT`.
+
 ## Toolchain
 
 | Item | Notes |

@@ -26,6 +26,8 @@ class ActivityAccountEditor : AppCompatActivity() {
         setContentView(R.layout.activity_account_editor)
         AccountId = intent.getStringExtra(ExtraId)
         val Schemes = findViewById<Spinner>(R.id.ProxyScheme)
+        val Modes = findViewById<Spinner>(R.id.ProxyMode)
+        Modes.adapter = ArrayAdapter(this, R.layout.account_row, listOf("manual", "dynamic", "direct"))
         Schemes.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf("socks5", "http"))
         val Preset = findViewById<Spinner>(R.id.DevicePreset)
         Preset.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, Presets)
@@ -55,6 +57,8 @@ class ActivityAccountEditor : AppCompatActivity() {
             findViewById<CheckBox>(R.id.PhysicsBox).isChecked = Existing.Record.Physics
             findViewById<CheckBox>(R.id.LightweightBox).isChecked = Existing.Record.Lightweight
             Schemes.setSelection(if (Existing.Record.Proxy.Scheme == "http") 1 else 0)
+            val ModeIndex = listOf("manual", "dynamic", "direct").indexOf(Existing.Record.ProxyMode).coerceAtLeast(0)
+            Modes.setSelection(ModeIndex)
             val Index = Presets.indexOf(Existing.Record.Device.Preset).coerceAtLeast(0)
             Preset.setSelection(Index)
             ShowDevice(Existing.Record.Device)
@@ -128,6 +132,7 @@ class ActivityAccountEditor : AppCompatActivity() {
                 LuaMemoryMib = Memory,
                 Physics = findViewById<CheckBox>(R.id.PhysicsBox).isChecked,
                 Lightweight = findViewById<CheckBox>(R.id.LightweightBox).isChecked,
+                ProxyMode = findViewById<Spinner>(R.id.ProxyMode).selectedItem.toString(),
                 Device = ReadDevice(),
             )
             Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
@@ -192,6 +197,7 @@ class ActivityAccountEditor : AppCompatActivity() {
                 LuaMemoryMib = Memory,
                 Physics = findViewById<CheckBox>(R.id.PhysicsBox).isChecked,
                 Lightweight = findViewById<CheckBox>(R.id.LightweightBox).isChecked,
+                ProxyMode = findViewById<Spinner>(R.id.ProxyMode).selectedItem.toString(),
                 Device = ReadDevice(),
             )
             if (AccountId == null) {

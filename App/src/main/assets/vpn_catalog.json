@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "censor_tracker",
+      "name": "Censor Tracker",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "json_list",
+          "url": "https://cozyquokka.net/api/proxy-list/",
+          "host_key": "server",
+          "port_key": "port"
+        }
+      ]
+    },
+    {
+      "id": "browsec",
+      "name": "Browsec",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks5&timeout=8000&country=all&limit=50"
+        }
+      ]
+    },
+    {
+      "id": "veepn",
+      "name": "VeePN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://www.proxy-list.download/api/v1/get?type=socks5"
+        }
+      ]
+    },
+    {
+      "id": "onevpn",
+      "name": "1VPN",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=8000&limit=50"
+        }
+      ]
+    },
+    {
+      "id": "touch_vpn",
+      "name": "Touch VPN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks4&timeout=8000&limit=50"
+        }
+      ]
+    },
+    {
+      "id": "hotspot_shield",
+      "name": "Hotspot Shield",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "betternet",
+      "name": "Betternet",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt"
+        }
+      ]
+    },
+    {
+      "id": "cyberghost",
+      "name": "CyberGhost",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "planet_vpn",
+      "name": "Planet VPN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt"
+        }
+      ]
+    },
+    {
+      "id": "uvpn",
+      "name": "uVPN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "hideme",
+      "name": "hide.me VPN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS5_RAW.txt"
+        }
+      ]
+    },
+    {
+      "id": "anonymox",
+      "name": "anonymoX",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "vpnly",
+      "name": "VPNLY",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt"
+        }
+      ]
+    },
+    {
+      "id": "workingvpn",
+      "name": "WorkingVPN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "stealthy",
+      "name": "Stealthy",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/saschazesiger/Free-Proxies/master/proxies/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "kproxy",
+      "name": "KProxy",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/Zaevi/proxy-list/master/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "proxyma",
+      "name": "Proxyma",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/rdavydov/proxy-list/main/proxies/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "croxyproxy",
+      "name": "CroxyProxy",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/officialputuid/KangProxy/KangProxy/socks5/socks5.txt"
+        }
+      ]
+    },
+    {
+      "id": "fastproxy",
+      "name": "FastProxy Russia",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/socks5.txt"
+        }
+      ]
+    }
+  ]
+}

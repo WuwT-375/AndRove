@@ -100,6 +100,7 @@ class AccountRecord:
     LuaMemoryMib: int = 64
     Physics: bool = True
     Lightweight: bool = False
+    ProxyMode: str = "manual"  # manual | dynamic | direct
     LastPlaceId: int = 0
     LastJobId: str = ""
     LastPrivate: str = ""
@@ -118,6 +119,7 @@ class AccountRecord:
             "lua_memory_mib": self.LuaMemoryMib,
             "physics": self.Physics,
             "lightweight": self.Lightweight,
+            "proxy_mode": self.ProxyMode,
             "last_place_id": self.LastPlaceId,
             "last_job_id": self.LastJobId,
             "last_private": self.LastPrivate,
@@ -138,6 +140,7 @@ class AccountRecord:
             LuaMemoryMib=int(Data.get("lua_memory_mib") or 64),
             Physics=bool(Data.get("physics", True)),
             Lightweight=bool(Data.get("lightweight", False)),
+            ProxyMode=str(Data.get("proxy_mode") or "manual"),
             LastPlaceId=int(Data.get("last_place_id") or 0),
             LastJobId=str(Data.get("last_job_id") or ""),
             LastPrivate=str(Data.get("last_private") or ""),
@@ -207,6 +210,7 @@ class Store:
         Physics: bool,
         Lightweight: bool,
         Device: DeviceRecord | None = None,
+        ProxyMode: str = "manual",
     ) -> AccountRecord:
         Rows = self.ListAccounts()
         Existing = next((R for R in Rows if R.Id == Id), None) if Id else None
@@ -221,6 +225,7 @@ class Store:
             LuaMemoryMib=max(8, min(512, LuaMemoryMib)),
             Physics=Physics,
             Lightweight=Lightweight,
+            ProxyMode=ProxyMode if ProxyMode in ("manual", "dynamic", "direct") else "manual",
             LastPlaceId=Existing.LastPlaceId if Existing else 0,
             LastJobId=Existing.LastJobId if Existing else "",
             LastPrivate=Existing.LastPrivate if Existing else "",
@@ -340,6 +345,8 @@ class Store:
                 "home_job_id": "",
                 "home_private": "",
                 "home_seconds": 3600,
+                "max_profiles_per_vpn": 3,
+                "safe_stop_minutes": 30,
             }
         try:
             return json.loads(self.PrefsPath.read_text(encoding="utf-8"))

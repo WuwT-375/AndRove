@@ -15,6 +15,7 @@ from .device import ApplyEnv
 from .paths import DataRoot, EnsureDirs, WorkerBinary
 from .script_api import Source as ScriptPrelude
 from .store import AccountSecret
+from .vpn_pool import Pool as VpnPool
 
 
 @dataclass
@@ -265,21 +266,51 @@ class SessionHub:
     def Current(self, Id: str) -> LiveSession | None:
         return self.Clients.get(Id)
 
-    def Open(self, Secret: AccountSecret, Options: LaunchOptions) -> LiveSession:
+    def Open(self, Secret: AccountSecret, Options: LaunchOptions, MaxPerVpn: int = 3) -> LiveSession:
         with self._Lock:
             Old = self.Clients.get(Secret.Record.Id)
             if Old and Old.Process:
                 Old.Process.Leave()
             Gen = (Old.Generation + 1) if Old else 1
+            # Dynamic proxy: assign a VPN endpoint, spread across providers
+            UseSecret = Secret
+            Mode = getattr(Secret.Record, "ProxyMode", "manual") or "manual"
+            if Mode == "dynamic":
+                Proxy = VpnPool.Assign(Secret.Record.Id, MaxPerVpn=MaxPerVpn)
+                if Proxy is None:
+                    raise RuntimeError("No dynamic proxy available from VPN catalog")
+                from dataclasses import replace
+                from .store import AccountRecord, AccountSecret as AccSec
+                Rec = Secret.Record
+                # AccountRecord is a dataclass — rebuild with proxy
+                Rec2 = AccountRecord(
+                    Id=Rec.Id, Label=Rec.Label, UserId=Rec.UserId, UserName=Rec.UserName,
+                    HasCookie=Rec.HasCookie, Proxy=Proxy, LuaMemoryMib=Rec.LuaMemoryMib,
+                    Physics=Rec.Physics, Lightweight=Rec.Lightweight, ProxyMode=Rec.ProxyMode,
+                    LastPlaceId=Rec.LastPlaceId, LastJobId=Rec.LastJobId, LastPrivate=Rec.LastPrivate,
+                    LastSeconds=Rec.LastSeconds, AutoRejoin=Rec.AutoRejoin, Device=Rec.Device,
+                )
+                UseSecret = AccSec(Record=Rec2, Cookie=Secret.Cookie)
+            elif Mode == "direct":
+                from .store import AccountRecord, AccountSecret as AccSec, ProxyRecord
+                Rec = Secret.Record
+                Rec2 = AccountRecord(
+                    Id=Rec.Id, Label=Rec.Label, UserId=Rec.UserId, UserName=Rec.UserName,
+                    HasCookie=Rec.HasCookie, Proxy=ProxyRecord(), LuaMemoryMib=Rec.LuaMemoryMib,
+                    Physics=Rec.Physics, Lightweight=Rec.Lightweight, ProxyMode=Rec.ProxyMode,
+                    LastPlaceId=Rec.LastPlaceId, LastJobId=Rec.LastJobId, LastPrivate=Rec.LastPrivate,
+                    LastSeconds=Rec.LastSeconds, AutoRejoin=Rec.AutoRejoin, Device=Rec.Device,
+                )
+                UseSecret = AccSec(Record=Rec2, Cookie=Secret.Cookie)
             Live = LiveSession(
                 Id=Secret.Record.Id,
-                Secret=Secret,
+                Secret=UseSecret,
                 Options=Options,
                 Summary="starting",
                 Generation=Gen,
             )
             Process = SessionProcess(
-                Secret,
+                UseSecret,
                 Options,
                 OnFrame=lambda Frame, L=Live: self._Note(L, Frame),
                 OnExit=lambda Code, L=Live: self._Exit(L, Code),
@@ -297,6 +328,28 @@ class SessionHub:
     def StopAll(self) -> None:
         for Id in list(self.Clients.keys()):
             self.Leave(Id)
+
+    def SafeStopAll(self, WindowSeconds: int) -> None:
+        """Leave one profile at a time at random offsets inside the window."""
+        import random
+        import threading
+        import time
+        Ids = list(self.Clients.keys())
+        if not Ids:
+            return
+        WindowSeconds = max(1, WindowSeconds)
+        Delays = sorted(random.uniform(0, WindowSeconds) for _ in Ids)
+        random.shuffle(Ids)
+
+        def Worker() -> None:
+            Start = time.time()
+            for Id, Delay in zip(Ids, Delays):
+                Wait = Delay - (time.time() - Start)
+                if Wait > 0:
+                    time.sleep(Wait)
+                self.Leave(Id)
+
+        threading.Thread(target=Worker, daemon=True).start()
 
     def Execute(self, Id: str, Source: str) -> str:
         Live = self.Clients.get(Id)
@@ -375,6 +428,7 @@ class SessionHub:
         self._Log(Live, f"worker exit {Code}")
         Live.Summary = f"exit {Code}"
         Live.Ready = False
+        VpnPool.Release(Live.Id)
         self.Clients.pop(Live.Id, None)
 
     def _Log(self, Live: LiveSession, Line: str) -> None:

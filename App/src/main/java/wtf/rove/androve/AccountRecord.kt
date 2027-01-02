@@ -12,6 +12,7 @@ data class AccountRecord(
     val LuaMemoryMib: Int,
     val Physics: Boolean,
     val Lightweight: Boolean,
+    val ProxyMode: String = "manual",
     val LastPlaceId: Long = 0L,
     val LastJobId: String = "",
     val LastPrivate: String = "",
@@ -41,6 +42,7 @@ object AccountJson {
             .put("lua_memory_mib", Record.LuaMemoryMib)
             .put("physics", Record.Physics)
             .put("lightweight", Record.Lightweight)
+            .put("proxy_mode", Record.ProxyMode)
             .put("last_place_id", Record.LastPlaceId)
             .put("last_job_id", Record.LastJobId)
             .put("last_private", Record.LastPrivate)
@@ -73,6 +75,7 @@ object AccountJson {
             LuaMemoryMib = Object.optInt("lua_memory_mib", 512).coerceIn(8, 512),
             Physics = Object.optBoolean("physics", true),
             Lightweight = Object.optBoolean("lightweight", false),
+            ProxyMode = Object.optString("proxy_mode", "manual"),
             LastPlaceId = Object.optLong("last_place_id", 0L),
             LastJobId = Object.optString("last_job_id", ""),
             LastPrivate = Object.optString("last_private", ""),

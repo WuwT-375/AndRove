@@ -66,6 +66,11 @@ class ActivityAccounts : AppCompatActivity() {
             SavePlaceSilent()
             findViewById<TextView>(R.id.HomeNote).text = SessionRegistry.LaunchSaved(this)
         }
+        findViewById<Button>(R.id.SafeStop).setOnClickListener {
+            val Minutes = AppPrefs.SafeStopMinutes(this)
+            SessionRegistry.SafeStopAll(this, Minutes)
+            findViewById<TextView>(R.id.HomeNote).text = "Safe stop over $Minutes minutes"
+        }
         findViewById<Button>(R.id.StopAll).setOnClickListener {
             SessionRegistry.StopAll(this)
             findViewById<TextView>(R.id.HomeNote).text = Lang.T(this, "StopAll")

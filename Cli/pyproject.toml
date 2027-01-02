@@ -16,3 +16,6 @@ androve = "androve_cli.app:Main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["androve_cli*"]
+
+[tool.setuptools.package-data]
+androve_cli = ["data/*.json"]

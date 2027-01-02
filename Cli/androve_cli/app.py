@@ -11,6 +11,8 @@ from pathlib import Path
 
 from .device import DefaultDevice, DeviceRecord
 from .paths import ArchLabel, EnsureDirs, PythonOk, WorkerBinary
+from .bootstrap import EnsureReady
+from .vpn_pool import Pool as VpnPool
 from .store import AccountRecord, ProxyRecord, Store
 from .worker import LaunchOptions, Search, SessionHub
 
@@ -25,6 +27,12 @@ class CliApp:
         if not PythonOk():
             print("Python 3.10 or newer is required.")
             return 1
+        try:
+            print("  Preparing session worker (auto-install on first run)...")
+            EnsureReady()
+        except Exception as Error:
+            print(f"  setup failed: {Error}")
+            print("  You can retry later; some features need the worker binary.")
         self._Banner()
         while True:
             try:
@@ -155,16 +163,20 @@ class CliApp:
             Cookie = CookieIn.strip()
         else:
             Cookie = None if Existing else ""
-        Host = self._Ask("proxy host (empty = none)", Existing.Proxy.Host if Existing else "")
+        Mode = self._Ask("proxy mode (manual/dynamic/direct)", Existing.ProxyMode if Existing else "manual").lower()
+        if Mode not in ("manual", "dynamic", "direct"):
+            Mode = "manual"
         Proxy = ProxyRecord()
-        if Host:
-            Proxy = ProxyRecord(
-                Scheme=self._Ask("proxy scheme", Existing.Proxy.Scheme if Existing else "socks5"),
-                Host=Host,
-                Port=self._AskInt("proxy port", Existing.Proxy.Port if Existing and Existing.Proxy.Port else 1080),
-                User=self._Ask("proxy user", Existing.Proxy.User if Existing else ""),
-                Password=getpass.getpass("  proxy password (empty = keep/none): ") or (Existing.Proxy.Password if Existing else ""),
-            )
+        if Mode == "manual":
+            Host = self._Ask("proxy host (empty = none)", Existing.Proxy.Host if Existing else "")
+            if Host:
+                Proxy = ProxyRecord(
+                    Scheme=self._Ask("proxy scheme", Existing.Proxy.Scheme if Existing else "socks5"),
+                    Host=Host,
+                    Port=self._AskInt("proxy port", Existing.Proxy.Port if Existing and Existing.Proxy.Port else 1080),
+                    User=self._Ask("proxy user", Existing.Proxy.User if Existing else ""),
+                    Password=getpass.getpass("  proxy password (empty = keep/none): ") or (Existing.Proxy.Password if Existing else ""),
+                )
         Lua = self._AskInt("lua memory MiB", Existing.LuaMemoryMib if Existing else 64)
         Physics = self._AskBool("physics", Existing.Physics if Existing else True)
         Light = self._AskBool("lightweight", Existing.Lightweight if Existing else False)
@@ -186,6 +198,7 @@ class CliApp:
             Physics,
             Light,
             Device,
+            ProxyMode=Mode,
         )
         print(f"  saved {Record.Label} ({Record.Id})")
 
@@ -246,6 +259,7 @@ class CliApp:
                     ("7", "Chat"),
                     ("8", "Move / jump"),
                     ("9", "Proxy check"),
+                    ("s", "Safe stop (staggered)"),
                     ("0", "Back"),
                 ]
             )
@@ -261,7 +275,9 @@ class CliApp:
                     continue
                 Options = self._LaunchOptionsFor(Row)
                 self.Store.RememberLaunch(Row.Id, Options.PlaceId, Options.JobId, Options.PrivateLink, Options.Seconds, Options.AutoRejoin)
-                Live = self.Hub.Open(Secret, Options)
+                Prefs = self.Store.Prefs()
+                MaxVpn = int(Prefs.get("max_profiles_per_vpn") or 3)
+                Live = self.Hub.Open(Secret, Options, MaxPerVpn=MaxVpn)
                 print(f"  started {Live.Secret.Record.Label}")
             elif Choice == "2":
                 Prefs = self.Store.Prefs()
@@ -291,8 +307,12 @@ class CliApp:
                         Lightweight=Row.Lightweight,
                         AutoRejoin=Row.AutoRejoin,
                     )
-                    self.Hub.Open(Secret, Options)
-                    Notes.append(f"{Row.Label}: joining")
+                    MaxVpn = int(Prefs.get("max_profiles_per_vpn") or 3)
+                    try:
+                        self.Hub.Open(Secret, Options, MaxPerVpn=MaxVpn)
+                        Notes.append(f"{Row.Label}: joining")
+                    except Exception as Error:
+                        Notes.append(f"{Row.Label}: {Error}")
                 print("\n".join(f"  {N}" for N in Notes) if Notes else "  nothing")
             elif Choice == "3":
                 Row = self._PickAccount()
@@ -342,9 +362,18 @@ class CliApp:
                 Secret = self.Store.LoadSecret(Row.Id)
                 if Secret is None:
                     continue
+                Prefs = self.Store.Prefs()
+                MaxVpn = int(Prefs.get("max_profiles_per_vpn") or 3)
                 Options = LaunchOptions(ProxyCheckOnly=True, Seconds=60, LuaMemoryMib=Row.LuaMemoryMib, Physics=False)
-                self.Hub.Open(Secret, Options)
+                self.Hub.Open(Secret, Options, MaxPerVpn=MaxVpn)
                 print("  proxy-check started; see status")
+            elif Choice == "s":
+                Prefs = self.Store.Prefs()
+                Minutes = int(Prefs.get("safe_stop_minutes") or 30)
+                Minutes = self._AskInt("safe-stop window minutes", Minutes)
+                self.Store.SetPrefs(safe_stop_minutes=Minutes)
+                self.Hub.SafeStopAll(Minutes * 60)
+                print(f"  safe stop scheduled over {Minutes} minutes")
 
     def _ReadMultiline(self, Label: str) -> str:
         print(f"  {Label} (end with a single line: . )")
@@ -461,8 +490,20 @@ class CliApp:
         print(f"  sessions: {len(self.Hub.Running())}")
         Prefs = self.Store.Prefs()
         print(f"  place:    {Prefs.get('home_place_id')}  seconds={Prefs.get('home_seconds')}")
+        print(f"  max/vpn:  {Prefs.get('max_profiles_per_vpn', 3)}")
+        print(f"  safe-stop minutes: {Prefs.get('safe_stop_minutes', 30)}")
+        print(f"  vpn load: {VpnPool.Status()}")
         Lang = self._Ask("language code (system/en/ru)", str(Prefs.get("language") or "system"))
-        self.Store.SetPrefs(language=Lang)
+        MaxVpn = self._AskInt("max profiles per VPN", int(Prefs.get("max_profiles_per_vpn") or 3))
+        SafeMin = self._AskInt("safe-stop window minutes", int(Prefs.get("safe_stop_minutes") or 30))
+        self.Store.SetPrefs(language=Lang, max_profiles_per_vpn=MaxVpn, safe_stop_minutes=SafeMin)
+        if self._AskBool("rebuild worker now", False):
+            try:
+                from .bootstrap import EnsureWorker
+                EnsureWorker(Force=True)
+                print("  worker rebuilt")
+            except Exception as Error:
+                print(f"  {Error}")
         if self._AskBool("open log tail for a profile", False):
             Row = self._PickAccount()
             if Row:
