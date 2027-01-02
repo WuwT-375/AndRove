@@ -282,6 +282,8 @@ class CliApp:
             elif Choice == "2":
                 Prefs = self.Store.Prefs()
                 Notes = []
+                SkippedProxy = 0
+                Started = 0
                 for Row in self.Store.ListAccounts():
                     if self.Hub.Current(Row.Id):
                         Notes.append(f"{Row.Label}: already running")
@@ -311,9 +313,11 @@ class CliApp:
                     try:
                         self.Hub.Open(Secret, Options, MaxPerVpn=MaxVpn)
                         Notes.append(f"{Row.Label}: joining")
+                        Started += 1
                     except Exception as Error:
                         Notes.append(f"{Row.Label}: {Error}")
-                print("\n".join(f"  {N}" for N in Notes) if Notes else "  nothing")
+                        if "proxy" in str(Error).lower() or "capacity" in str(Error).lower():
+                            SkippedProxy += 1
             elif Choice == "3":
                 Row = self._PickAccount()
                 if Row:

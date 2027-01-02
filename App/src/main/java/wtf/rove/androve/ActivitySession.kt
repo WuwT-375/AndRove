@@ -183,7 +183,13 @@ class ActivitySession : AppCompatActivity() {
         )
         AccountVault.RememberLaunch(AccountId, Options.PlaceId, Options.JobId, Options.PrivateLink, Options.Seconds, Options.AutoRejoin)
         SessionRegistry.Unwatch(AccountId, Listener)
-        val Opened = SessionRegistry.Open(this, Secret, Options)
+        val Opened = try {
+            SessionRegistry.Open(this, Secret, Options)
+        } catch (Error: IllegalStateException) {
+            Toast.makeText(this, Error.message ?: "No proxy capacity", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         SessionRegistry.Watch(AccountId, Listener)
         Opened.Listeners.add(Listener)
         if (SaveDir.isNotEmpty()) {

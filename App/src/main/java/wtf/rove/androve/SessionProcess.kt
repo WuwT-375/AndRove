@@ -110,17 +110,25 @@ class SessionProcess(
             Command.add("--purchases")
             Command.add(Options.PurchasesJson)
         }
-        if (!Account.Record.Proxy.IsEmpty()) {
+        val Mode = Account.Record.ProxyMode.ifBlank { "manual" }
+        if (Mode == "dynamic" && Account.Record.Proxy.IsEmpty()) {
+            LastError = "Dynamic proxy required but none assigned — refusing start (no real-IP fallback)"
+            OnFrame(JSONObject().put("kind", "error").put("message", LastError))
+            OnExit(3)
+            return
+        }
+        if (Mode != "direct" && !Account.Record.Proxy.IsEmpty()) {
             val Proxy = File(Handoff, "${Account.Record.Id}.proxy")
             WritePrivate(Proxy, Account.Record.Proxy.FileText())
             ProxyFile = Proxy
             Command.add("--proxy-file")
             Command.add(Proxy.absolutePath)
+        } else if (Mode == "manual" && Account.Record.Proxy.IsEmpty()) {
+            // intentional direct route for manual with no host
         }
-        val Route = if (Account.Record.Proxy.IsEmpty()) {
-            "route direct"
-        } else {
-            "route ${Account.Record.Proxy.Scheme}://${Account.Record.Proxy.Host}:${Account.Record.Proxy.Port}"
+        val Route = when {
+            Mode == "direct" || Account.Record.Proxy.IsEmpty() -> "route direct"
+            else -> "route ${Account.Record.Proxy.Scheme}://${Account.Record.Proxy.Host}:${Account.Record.Proxy.Port} (mode=$Mode)"
         }
         OnFrame(JSONObject().put("kind", "notice").put("message", Route))
         val Data = DataRoot.Ensure(Context)
@@ -130,6 +138,12 @@ class SessionProcess(
         val Builder = ProcessBuilder(Command)
         Builder.environment()["ROVE_TOLERATE_UNKNOWN_SETS"] = "1"
         Builder.environment()["ROVE_PROXY_ALLOW_PRIVATE"] = "1"
+        if (ProxyFile != null) {
+            Builder.environment()["ROVE_PROXY_REQUIRED"] = "1"
+            Builder.environment()["HTTPS_PROXY"] = Account.Record.Proxy.Url()
+            Builder.environment()["HTTP_PROXY"] = Account.Record.Proxy.Url()
+            Builder.environment()["ALL_PROXY"] = Account.Record.Proxy.Url()
+        }
         if (Data != null) {
             Builder.environment()["ROVE_DATA_ROOT"] = Data.absolutePath
         }

@@ -130,7 +130,13 @@ class SessionProcess:
             Command.extend(["--save-game", self.Options.SaveGameDir])
         if self.Options.PurchasesJson and not self.Options.JoinOnly and not self.Options.ProxyCheckOnly:
             Command.extend(["--purchases", self.Options.PurchasesJson])
-        if not self.Secret.Record.Proxy.IsEmpty():
+        Mode = getattr(self.Secret.Record, "ProxyMode", "manual") or "manual"
+        if Mode == "dynamic" and self.Secret.Record.Proxy.IsEmpty():
+            self.LastError = "Dynamic proxy required but none assigned — refusing start (no real-IP fallback)"
+            self.OnFrame({"kind": "error", "message": self.LastError})
+            self.OnExit(3)
+            return
+        if Mode != "direct" and not self.Secret.Record.Proxy.IsEmpty():
             Proxy = Handoff / f"{self.Secret.Record.Id}.proxy"
             Proxy.write_text(self.Secret.Record.Proxy.FileText(), encoding="utf-8")
             try:
@@ -144,6 +150,15 @@ class SessionProcess:
         Env["ROVE_TOLERATE_UNKNOWN_SETS"] = "1"
         Env["ROVE_PROXY_ALLOW_PRIVATE"] = "1"
         Env["RUST_MIN_STACK"] = str(16 * 1024 * 1024)
+        if self._ProxyFile is not None:
+            Env["ROVE_PROXY_REQUIRED"] = "1"
+            Url = self.Secret.Record.Proxy.FileText().strip().splitlines()[0]
+            Env["HTTPS_PROXY"] = Url
+            Env["HTTP_PROXY"] = Url
+            Env["ALL_PROXY"] = Url
+            Env["https_proxy"] = Url
+            Env["http_proxy"] = Url
+            Env["all_proxy"] = Url
         Data = DataRoot()
         if Data is not None:
             Env["ROVE_DATA_ROOT"] = str(Data)
@@ -278,7 +293,7 @@ class SessionHub:
             if Mode == "dynamic":
                 Proxy = VpnPool.Assign(Secret.Record.Id, MaxPerVpn=MaxPerVpn)
                 if Proxy is None:
-                    raise RuntimeError("No dynamic proxy available from VPN catalog")
+                    raise RuntimeError("No proxy capacity for dynamic mode — profile not started (real IP blocked)")
                 from dataclasses import replace
                 from .store import AccountRecord, AccountSecret as AccSec
                 Rec = Secret.Record

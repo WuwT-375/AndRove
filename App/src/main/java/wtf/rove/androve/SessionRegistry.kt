@@ -73,10 +73,14 @@ object SessionRegistry {
         var Effective = Secret
         val Mode = Secret.Record.ProxyMode.ifBlank { "manual" }
         if (Mode == "dynamic") {
-            val Assigned = VpnPool.Assign(AppContext, Id, AppPrefs.MaxProfilesPerVpn(AppContext))
-            if (Assigned != null) {
-                Effective = AccountSecret(Secret.Record.copy(Proxy = Assigned), Secret.Cookie)
+            val Cap = AppPrefs.MaxProfilesPerVpn(AppContext)
+            val Assigned = VpnPool.Assign(AppContext, Id, Cap)
+            if (Assigned == null) {
+                val Msg = "No proxy capacity for ${Secret.Record.Label} (dynamic mode, max $Cap per VPN) — not started, real IP blocked"
+                SessionLog.Append(AppContext, Id, Msg)
+                throw IllegalStateException(Msg)
             }
+            Effective = AccountSecret(Secret.Record.copy(Proxy = Assigned), Secret.Cookie)
         } else if (Mode == "direct") {
             Effective = AccountSecret(Secret.Record.copy(Proxy = ProxyRecord("socks5", "", 0, "", "")), Secret.Cookie)
         }
@@ -178,10 +182,13 @@ object SessionRegistry {
 
     fun LaunchSaved(Context: Context): String {
         val Notes = ArrayList<String>()
+        var SkippedProxy = 0
+        var Started = 0
         val HomePlace = AppPrefs.HomePlaceId(Context)
         val HomeJob = AppPrefs.HomeJobId(Context)
         val HomePrivate = AppPrefs.HomePrivateLink(Context)
         val HomeSeconds = AppPrefs.HomeSeconds(Context)
+        val Cap = AppPrefs.MaxProfilesPerVpn(Context)
         for (Record in AccountVault.List()) {
             if (Clients[Record.Id] != null) {
                 Notes.add("${Record.Label}: already running")
@@ -200,30 +207,42 @@ object SessionRegistry {
                 Notes.add("${Record.Label}: set a place on the home tab")
                 continue
             }
-            Open(
-                Context,
-                Secret,
-                LaunchOptions(
-                    PlaceId = PlaceId,
-                    JobId = JobId,
-                    PrivateLink = Private,
-                    Sandbox = false,
-                    Seconds = Seconds,
-                    LuaMemoryMib = Record.LuaMemoryMib,
-                    Physics = Record.Physics,
-                    Lightweight = Record.Lightweight,
-                    Afk = false,
-                    AfkFps = null,
-                    JoinOnly = false,
-                    SaveGameDir = "",
-                    PurchasesJson = "",
-                    ProxyCheckOnly = false,
-                    AutoRejoin = Record.AutoRejoin,
-                ),
-            )
-            Notes.add("${Record.Label}: joining")
+            try {
+                Open(
+                    Context,
+                    Secret,
+                    LaunchOptions(
+                        PlaceId = PlaceId,
+                        JobId = JobId,
+                        PrivateLink = Private,
+                        Sandbox = false,
+                        Seconds = Seconds,
+                        LuaMemoryMib = Record.LuaMemoryMib,
+                        Physics = Record.Physics,
+                        Lightweight = Record.Lightweight,
+                        Afk = false,
+                        AfkFps = null,
+                        JoinOnly = false,
+                        SaveGameDir = "",
+                        PurchasesJson = "",
+                        ProxyCheckOnly = false,
+                        AutoRejoin = Record.AutoRejoin,
+                    ),
+                )
+                Started += 1
+                Notes.add("${Record.Label}: joining")
+            } catch (Error: IllegalStateException) {
+                SkippedProxy += 1
+                Notes.add("${Record.Label}: ${Error.message}")
+            } catch (Error: Exception) {
+                Notes.add("${Record.Label}: ${Error.message ?: "failed"}")
+            }
         }
-        return if (Notes.isEmpty()) "No profiles" else Notes.joinToString("\n")
+        if (SkippedProxy > 0) {
+            Notes.add("Skipped $SkippedProxy profile(s): no proxy capacity (max $Cap per VPN). Started $Started.")
+        }
+        return if (Notes.isEmpty()) "No profiles" else Notes.joinToString("
+")
     }
 
     fun Leave(Context: Context, Id: String) {
@@ -416,7 +435,11 @@ object SessionRegistry {
             if (Clients.containsKey(Current.Secret.Record.Id)) {
                 return@Thread
             }
-            Open(Current.AppContext, Current.Secret, Current.Options, Current.Rejoins + 1)
+            try {
+                Open(Current.AppContext, Current.Secret, Current.Options, Current.Rejoins + 1)
+            } catch (Error: IllegalStateException) {
+                SessionLog.Append(Current.AppContext, Current.Secret.Record.Id, Error.message ?: "rejoin blocked: no proxy")
+            }
         }, "AndRoveRejoin").start()
     }
 

@@ -73,6 +73,20 @@ class VpnPool:
     def ProviderCount(self) -> int:
         return len(self._Providers)
 
+    def RemainingSlots(self, MaxPerVpn: int = 3) -> int:
+        """How many more dynamic profiles can start at current assignment."""
+        MaxPerVpn = max(1, min(50, MaxPerVpn))
+        Total = 0
+        with self._Lock:
+            for Prov in self._Providers:
+                if not Prov.Endpoints:
+                    # try not to refresh all here; treat empty as 0 until Assign refreshes
+                    continue
+                Used = self._Count(Prov.Id)
+                Total += max(0, MaxPerVpn - Used)
+        return Total
+
+
     def _Count(self, ProviderId: str) -> int:
         return sum(1 for V in self._Assign.values() if V == ProviderId)
 

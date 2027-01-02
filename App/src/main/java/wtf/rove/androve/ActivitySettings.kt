@@ -2,6 +2,8 @@ package wtf.rove.androve
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -68,6 +70,14 @@ class ActivitySettings : AppCompatActivity() {
         }
 
         findViewById<EditText>(R.id.MaxPerVpn).setText(AppPrefs.MaxProfilesPerVpn(this).toString())
+        findViewById<EditText>(R.id.MaxPerVpn).addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val Value = s?.toString()?.toIntOrNull() ?: return
+                AppPrefs.SetMaxProfilesPerVpn(this@ActivitySettings, Value)
+            }
+        })
         findViewById<EditText>(R.id.SafeStopMinutes).setText(AppPrefs.SafeStopMinutes(this).toString())
         VpnPool.EnsureLoaded(this)
         findViewById<TextView>(R.id.VpnPoolStatus).text = "VPN pool: " + VpnPool.Status()
