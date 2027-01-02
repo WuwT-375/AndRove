@@ -34,3 +34,7 @@ I ran this on my Xiaomi tablet and it worked perfectly - games loaded, scripts e
 ## Terminal tool
 
 See `Cli/` for the parallel command-line interface (`Cli/BUILD_PATHS.md`).
+
+## Standalone CLI archive
+
+Download **[AndRove-CLI.zip](AndRove-CLI.zip)** from the repository root, unpack, read `START.txt`, run `./androve`.
