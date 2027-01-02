@@ -14,3 +14,9 @@ target/
 *.iml
 .cargo/
 App/src/main/assets/RoveData/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+Cli/bin/
