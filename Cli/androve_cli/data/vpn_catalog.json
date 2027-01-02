@@ -1,6 +1,180 @@
 {
-  "version": 1,
+  "version": 2,
+  "note": "One entry per unique product from vpn_proxy_extensions.zip. Real vendor APIs and static hosts from extension code.",
   "providers": [
+    {
+      "id": "browsec",
+      "name": "Browsec",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "browsec_servers",
+          "url": "https://e5.bmtr.org/api/v1/servers"
+        },
+        {
+          "type": "browsec_servers",
+          "url": "https://e6.bmtr.org/api/v1/servers"
+        },
+        {
+          "type": "browsec_servers",
+          "url": "https://d2s035gz3ngj10.cloudfront.net/v1/servers"
+        }
+      ]
+    },
+    {
+      "id": "onevpn",
+      "name": "1VPN",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "browsec_servers",
+          "url": "https://e5.bmtr.org/api/v1/servers"
+        },
+        {
+          "type": "static",
+          "entries": [
+            {
+              "host": "free-amsterdam-https-1-1.cloudfoodcdn.com",
+              "port": 443,
+              "scheme": "http"
+            },
+            {
+              "host": "free-amsterdam-https-1-1.cloudfabriccdn.com",
+              "port": 443,
+              "scheme": "http"
+            },
+            {
+              "host": "free-amsterdam-https-2-1.cloudfoodcdn.com",
+              "port": 443,
+              "scheme": "http"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "veepn",
+      "name": "VeePN",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "veepn_index",
+          "url": "https://s3-oregon-1.s3-us-west-2.amazonaws.com/api.json"
+        }
+      ]
+    },
+    {
+      "id": "touch_vpn",
+      "name": "Touch VPN",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "pango_plain",
+          "url": "https://api.hsselite.com/1/plain/"
+        }
+      ]
+    },
+    {
+      "id": "hotspot_shield",
+      "name": "Hotspot Shield",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "pango_plain",
+          "url": "https://api.hsselite.com/1/plain/"
+        }
+      ]
+    },
+    {
+      "id": "betternet",
+      "name": "Betternet",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "pango_plain",
+          "url": "https://api.hsselite.com/1/plain/"
+        }
+      ]
+    },
+    {
+      "id": "cyberghost",
+      "name": "CyberGhost",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt"
+        }
+      ]
+    },
+    {
+      "id": "planet_vpn",
+      "name": "Planet VPN",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "json_paths",
+          "url": "https://api.freevpnplanet.com/",
+          "paths": [
+            "servers",
+            "data.servers",
+            "result"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uvpn",
+      "name": "uVPN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "json_paths",
+          "url": "https://api.uvpn.me/",
+          "paths": [
+            "servers",
+            "data"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hideme",
+      "name": "hide.me VPN",
+      "scheme": "socks5",
+      "sources": [
+        {
+          "type": "hideme_config",
+          "url": "https://raw.githubusercontent.com/hidemevpn/proxy/master/config.json"
+        },
+        {
+          "type": "static",
+          "entries": [
+            {
+              "host": "socks.hide.me",
+              "port": 1080,
+              "scheme": "socks5"
+            },
+            {
+              "host": "185.195.71.217",
+              "port": 18080,
+              "scheme": "http"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "anonymox",
+      "name": "anonymoX",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "text_lines",
+          "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/http.txt"
+        }
+      ]
+    },
     {
       "id": "censor_tracker",
       "name": "Censor Tracker",
@@ -15,200 +189,185 @@
       ]
     },
     {
-      "id": "browsec",
-      "name": "Browsec",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks5&timeout=8000&country=all&limit=50"
-        }
-      ]
-    },
-    {
-      "id": "veepn",
-      "name": "VeePN",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://www.proxy-list.download/api/v1/get?type=socks5"
-        }
-      ]
-    },
-    {
-      "id": "onevpn",
-      "name": "1VPN",
+      "id": "vpnly",
+      "name": "VPNLY",
       "scheme": "http",
       "sources": [
         {
-          "type": "text_lines",
-          "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=8000&limit=50"
-        }
-      ]
-    },
-    {
-      "id": "touch_vpn",
-      "name": "Touch VPN",
-      "scheme": "socks5",
-      "sources": [
+          "type": "json_paths",
+          "url": "https://api.kurva.cc/",
+          "paths": [
+            "servers",
+            "proxies",
+            "data"
+          ]
+        },
         {
-          "type": "text_lines",
-          "url": "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks4&timeout=8000&limit=50"
-        }
-      ]
-    },
-    {
-      "id": "hotspot_shield",
-      "name": "Hotspot Shield",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt"
-        }
-      ]
-    },
-    {
-      "id": "betternet",
-      "name": "Betternet",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt"
-        }
-      ]
-    },
-    {
-      "id": "cyberghost",
-      "name": "CyberGhost",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt"
-        }
-      ]
-    },
-    {
-      "id": "planet_vpn",
-      "name": "Planet VPN",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/clarketm/proxy-list/master/proxy-list-raw.txt"
-        }
-      ]
-    },
-    {
-      "id": "uvpn",
-      "name": "uVPN",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/jetkai/proxy-list/main/online-proxies/txt/proxies-socks5.txt"
-        }
-      ]
-    },
-    {
-      "id": "hideme",
-      "name": "hide.me VPN",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS5_RAW.txt"
-        }
-      ]
-    },
-    {
-      "id": "anonymox",
-      "name": "anonymoX",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks5.txt"
-        }
-      ]
-    },
-    {
-      "id": "vpnly",
-      "name": "VPNLY",
-      "scheme": "socks5",
-      "sources": [
-        {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt"
+          "type": "json_paths",
+          "url": "https://gapi.268222219.xyz/",
+          "paths": [
+            "servers",
+            "proxies"
+          ]
         }
       ]
     },
     {
       "id": "workingvpn",
       "name": "WorkingVPN",
-      "scheme": "socks5",
+      "scheme": "http",
       "sources": [
         {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/socks5.txt"
+          "type": "json_paths",
+          "url": "https://status.workingvpn.com/",
+          "paths": [
+            "servers",
+            "locations",
+            "data"
+          ]
         }
       ]
     },
     {
       "id": "stealthy",
       "name": "Stealthy",
-      "scheme": "socks5",
+      "scheme": "http",
       "sources": [
         {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/saschazesiger/Free-Proxies/master/proxies/socks5.txt"
+          "type": "stealthy_getproxy",
+          "url": "https://api.stealthy.co/GetProxy"
+        },
+        {
+          "type": "stealthy_getproxy",
+          "url": "https://api.stealthyapp.com/GetProxy"
         }
       ]
     },
     {
-      "id": "kproxy",
-      "name": "KProxy",
-      "scheme": "socks5",
+      "id": "hide_my_ip",
+      "name": "Hide My IP Free",
+      "scheme": "http",
       "sources": [
         {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/Zaevi/proxy-list/master/socks5.txt"
+          "type": "hmip_locations",
+          "url": "https://location-list.wendysgolang.workers.dev/"
+        },
+        {
+          "type": "hmip_locations",
+          "url": "https://apix.hide-my-ip.com/"
+        },
+        {
+          "type": "static",
+          "entries": [
+            {
+              "host": "188.241.60.34",
+              "port": 80,
+              "scheme": "http"
+            },
+            {
+              "host": "145.14.131.71",
+              "port": 80,
+              "scheme": "http"
+            },
+            {
+              "host": "185.69.54.240",
+              "port": 80,
+              "scheme": "http"
+            },
+            {
+              "host": "103.9.78.137",
+              "port": 80,
+              "scheme": "http"
+            }
+          ]
         }
       ]
     },
     {
       "id": "proxyma",
       "name": "Proxyma",
-      "scheme": "socks5",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "proxyma_list",
+          "url": "https://proxyma.space/api/proxies"
+        }
+      ]
+    },
+    {
+      "id": "kproxy",
+      "name": "KProxy",
+      "scheme": "http",
       "sources": [
         {
           "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/rdavydov/proxy-list/main/proxies/socks5.txt"
+          "url": "https://server1.kproxy.com/api_kpa_userservers.jsp"
+        },
+        {
+          "type": "text_lines",
+          "url": "https://server4.kproxy.com/api_kpa_userservers.jsp"
+        },
+        {
+          "type": "text_lines",
+          "url": "https://hidedoor.com/api_kpa_userservers.jsp"
         }
       ]
     },
     {
       "id": "croxyproxy",
       "name": "CroxyProxy",
+      "scheme": "http",
+      "sources": [
+        {
+          "type": "static",
+          "entries": [
+            {
+              "host": "www.croxyproxy.com",
+              "port": 443,
+              "scheme": "http"
+            },
+            {
+              "host": "www.croxyproxy.net",
+              "port": 443,
+              "scheme": "http"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runet_bypass",
+      "name": "Runet Censorship Bypass",
       "scheme": "socks5",
       "sources": [
         {
-          "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/officialputuid/KangProxy/KangProxy/socks5/socks5.txt"
+          "type": "json_list",
+          "url": "https://cozyquokka.net/api/proxy-list/",
+          "host_key": "server",
+          "port_key": "port"
+        },
+        {
+          "type": "pac",
+          "url": "https://antizapret.prostovpn.org/proxy.pac"
         }
       ]
     },
     {
       "id": "fastproxy",
       "name": "FastProxy Russia",
-      "scheme": "socks5",
+      "scheme": "http",
       "sources": [
         {
           "type": "text_lines",
-          "url": "https://raw.githubusercontent.com/ALIILAPRO/Proxy/main/socks5.txt"
+          "url": "https://php-version.fastproxy.xyz/proxy/firefox/ru/version/config.txt"
+        },
+        {
+          "type": "text_lines",
+          "url": "https://cf-node-version.fastproxy.xyz/proxy/firefox/ru/version/config.txt"
+        },
+        {
+          "type": "text_lines",
+          "url": "https://reserve.fastproxy.xyz/proxy/firefox/ru/version/config.txt"
         }
       ]
     }
